@@ -1,0 +1,135 @@
+[
+  {
+    "id": "card_1",
+    "order": 1,
+    "hijri_year": "194 AH",
+    "title_ar": "نُورٌ فِي بُخَارَى",
+    "title_en": "A Light in Bukhara",
+    "body_ar": "فِي مَدِينَةِ بُخَارَى، وُلِدَ طِفْلٌ يُدْعَى مُحَمَّدُ بْنُ إِسْمَاعِيلَ. نَشَأَ يَتِيمًا، وَفَقَدَ بَصَرَهُ وَهُوَ صَغِيرٌ، فَبَكَتْ أُمُّهُ وَلَجَأَتْ إِلَى اللَّهِ بِالدُّعَاءِ لَيْلَ نَهَارَ. وَفِي لَيْلَةٍ مُبَارَكَةٍ، اسْتَجَابَ اللَّهُ لِدُعَائِهَا فَعَادَ إِلَيْهِ بَصَرُهُ، لِيَبْدَأَ رِحْلَةً سَتُضِيءُ الدُّنْيَا بِنُورِ الْعِلْمِ.",
+    "body_en": "In the historic city of Bukhara, a boy named Muhammad ibn Isma'il was born. Raised by his widowed mother, he lost his eyesight as a young child. Night after night, she prayed to Allah in tears—until one blessed night, his sight miraculously returned, marking the start of a journey that would illuminate the world.",
+    "media_type": "video_loop",
+    "asset_key": "bukhara_dawn",
+    "sfx_key": "morning_breeze",
+    "interactive": null
+  },
+  {
+    "id": "card_2",
+    "order": 2,
+    "hijri_year": "205 AH",
+    "title_ar": "ذَاكِرَةٌ لَا تُنْسَى",
+    "title_en": "The Boy with a Living Library",
+    "body_ar": "لَمْ يَكُنْ مُحَمَّدٌ طِفْلًا عَادِيًّا؛ فِي سِنِّ الْعَاشِرَةِ بَدَأَ يَحْفَظُ آلَافَ الْأَحَادِيثِ، وَفِي الْحَادِيَةِ عَشْرَةَ صَحَّحَ لِأَحَدِ كِبَارِ شُيُوخِهِ خَطَأً فِي اسْمِ رَاوٍ أَمَامَ الطُّلَّابِ! لَمْ يَكُنْ يَحْفَظُ كَلِمَاتِ الْحَدِيثِ (الْمَتْنَ) فَقَطْ، بَلْ كَانَ يَحْفَظُ سِلْسِلَةَ الرُّوَاةِ (السَّنَدَ) كَأَنَّهُ يَقْرَأُ مِنْ كِتَابٍ مَفْتُوحٍ.",
+    "body_en": "Muhammad was no ordinary child. By age ten, he was already memorizing thousands of narrations. At eleven, he politely corrected a famous teacher on a single narrator's name in front of the entire class! He didn't just memorize the Prophet's words (Matn)—he remembered the entire chain of people (Sanad) who carried them.",
+    "media_type": "video_loop",
+    "asset_key": "turning_parchment",
+    "sfx_key": "page_turn_quill",
+    "interactive": null
+  },
+  {
+    "id": "card_3",
+    "order": 3,
+    "hijri_year": "210–226 AH",
+    "title_ar": "رِحْلَةُ 16 عَامًا فِي طَلَبِ الْعِلْمِ",
+    "title_en": "16 Years Across the World",
+    "body_ar": "فِي سِنِّ السَّادِسَةِ عَشْرَةَ، سَافَرَ مَعَ أُمِّهِ وَأَخِيهِ إِلَى مَكَّةَ لِلْحَجِّ، وَبَقِيَ فِي الْحِجَازِ يَطْلُبُ الْعِلْمَ، ثُمَّ جَابَ الْعَالَمَ الْإِسْلَامِيَّ لِسِتَّةَ عَشَرَ عَامًا. سَارَ آلَافَ الْكِيلُومِتْرَاتِ، وَكَتَبَ الْعِلْمَ عَنْ أَكْثَرَ مِنْ 1,080 شَيْخًا فِي بَغْدَادَ وَمِصْرَ وَالشَّامِ وَالْكُوفَةِ وَالْبَصْرَةِ.",
+    "body_en": "At sixteen, he traveled to Makkah for Hajj and stayed to study. From there, he spent 16 years crossing deserts and cities—from Madinah and Baghdad to Damascus and Egypt—gathering narrations directly from over 1,080 teachers.",
+    "media_type": "interactive_map",
+    "asset_key": "rihlah_map",
+    "sfx_key": "desert_wind",
+    "interactive": {
+      "type": "map_stops",
+      "stops": [
+        {
+          "city_ar": "بُخَارَى",
+          "city_en": "Bukhara",
+          "note_ar": "الْمَوْلِدُ وَبِدَايَةُ الْحِفْظِ",
+          "note_en": "Birthplace & early memorization"
+        },
+        {
+          "city_ar": "مَكَّةُ وَالْمَدِينَةُ",
+          "city_en": "Makkah & Madinah",
+          "note_ar": "أَلَّفَ كِتَابَهُ التَّارِيخَ الْكَبِيرَ عِنْدَ قَبْرِ النَّبِيِّ ﷺ",
+          "note_en": "Wrote Al-Tarikh al-Kabir by the Prophet's mosque"
+        },
+        {
+          "city_ar": "الْبَصْرَةُ وَالْكُوفَةُ",
+          "city_en": "Basra & Kufa",
+          "note_ar": "أَكْثَرُ مَنْ سَمِعَ مِنْهُمْ مِنَ الشُّيُوخِ",
+          "note_en": "Visited repeatedly to meet major Hadith masters"
+        },
+        {
+          "city_ar": "بَغْدَادُ",
+          "city_en": "Baghdad",
+          "note_ar": "الْتَقَى الْإِمَامَ أَحْمَدَ وَخَاضَ اخْتِبَارَ الْمِائَةِ حَدِيثٍ",
+          "note_en": "Met Imam Ahmad & passed the 100-Hadith test"
+        },
+        {
+          "city_ar": "دِمَشْقُ وَمِصْرُ",
+          "city_en": "Damascus & Egypt",
+          "note_ar": "جَمَعَ الْأَسَانِيدَ النَّادِرَةَ مِنْ شُيُوخِ الشَّامِ وَمِصْرَ",
+          "note_en": "Collected rare chains from Levant & Egyptian scholars"
+        }
+      ]
+    }
+  },
+  {
+    "id": "card_4",
+    "order": 4,
+    "hijri_year": "Baghdad",
+    "title_ar": "اخْتِبَارُ بَغْدَادَ الشَّهِيرُ",
+    "title_en": "The Famous Baghdad Test",
+    "body_ar": "حِينَ وَصَلَ الْبُخَارِيُّ إِلَى بَغْدَادَ، أَرَادَ عَشَرَةٌ مِنْ عُلَمَائِهَا اخْتِبَارَ ذَاكِرَتِهِ، فَخَلَطُوا أَسَانِيدَ 100 حَدِيثٍ بِمُتُونِهَا وَقَرَأُوهَا عَلَيْهِ. فَكَانَ يَقُولُ بَعْدَ كُلِّ حَدِيثٍ: «لَا أَعْرِفُهُ». ثُمَّ فِي النِّهَايَةِ، أَعَادَ عَلَيْهِمُ الْمِائَةَ حَدِيثٍ بِالْخَطَأِ الَّذِي قَالُوهُ، ثُمَّ صَحَّحَ كُلَّ حَدِيثٍ مِنْهَا بِرَدِّ كُلِّ سَنَدٍ إِلَى مَتْنِهِ الصَّحِيحِ!",
+    "body_en": "When al-Bukhari arrived in Baghdad, ten scholars decided to test his legendary memory. They took 100 Hadiths, scrambled all their chains and texts, and read them to him. After each one, he calmly replied, 'I do not know it.' Then, from memory, he repeated every single scrambled version—and fixed all 100 back to their exact chains!",
+    "media_type": "video_loop",
+    "asset_key": "geometric_tiles",
+    "sfx_key": "tile_align",
+    "interactive": {
+      "type": "tap_to_solve",
+      "button_ar": "شَاهِدْ كَيْفَ أَصْلَحَ الْأَسَانِيدَ",
+      "button_en": "Tap to align the chains"
+    }
+  },
+  {
+    "id": "card_5",
+    "order": 5,
+    "hijri_year": "16 Years",
+    "title_ar": "غَرْبَلَةُ 600 أَلْفِ حَدِيثٍ",
+    "title_en": "Filtering 600,000 Narrations",
+    "body_ar": "حَفِظَ الْبُخَارِيُّ نَحْوَ 600 أَلْفِ حَدِيثٍ، لَكِنَّهُ وَضَعَ شُرُوطًا صَارِمَةً جِدًّا لِاخْتِيَارِ أَصَحِّهَا فَقَطْ؛ فَلَمْ يَقْبَلْ أَيَّ رِوَايَةٍ إِلَّا إِذَا ثَبَتَ أَنَّ كُلَّ رَاوٍ لَقِيَ شَيْخَهُ مُبَاشَرَةً وَكَانَ مَعْرُوفًا بِالصِّدْقِ وَالْحِفْظِ. قَضَى 16 عَامًا فِي تَصْنِيفِ كِتَابِهِ، وَكَانَ يُصَلِّي رَكْعَتَيْنِ اسْتِخَارَةً قَبْلَ كِتَابَةِ كُلِّ حَدِيثٍ.",
+    "body_en": "Al-Bukhari had memorized roughly 600,000 narrations, yet he set the strictest criteria in history to filter them—requiring proof that each narrator actually met their teacher and was known for honesty and precision. He spent 16 years compiling Sahih al-Bukhari, praying two rak'ahs before recording every single Hadith.",
+    "media_type": "video_loop",
+    "asset_key": "manuscript_ripple",
+    "sfx_key": "water_droplet",
+    "interactive": null
+  },
+  {
+    "id": "card_6",
+    "order": 6,
+    "hijri_year": "Legacy",
+    "title_ar": "شُيُوخُهُ وَتَلَامِيذُهُ",
+    "title_en": "Teachers & Students",
+    "body_ar": "تَتَلْمَذَ الْبُخَارِيُّ عَلَى أَعْلَامِ عَصْرِهِ مِثْلِ الْإِمَامِ أَحْمَدَ بْنِ حَنْبَلٍ وَعَلِيِّ بْنِ الْمَدِينِيِّ وَإِسْحَاقَ بْنِ رَاهَوَيْهِ (الَّذِي أَلْهَمَهُ فِكْرَةَ الْكِتَابِ). وَمِنْ مَدْرَسَتِهِ تَخَرَّجَ عَمَالِقَةُ الْحَدِيثِ الَّذِينَ حَفِظُوا السُّنَّةَ، وَعَلَى رَأْسِهِمُ الْإِمَامُ مُسْلِمٌ، وَالتِّرْمِذِيُّ، وَالنَّسَائِيُّ.",
+    "body_en": "Al-Bukhari learned from the giants of his era, including Imam Ahmad ibn Hanbal, Ali ibn al-Madini, and Ishaq ibn Rahawayh (who first sparked the idea for the book). In turn, he mentored the next generation of legends—most famously Imam Muslim, al-Tirmidhi, and al-Nasa'i.",
+    "media_type": "video_loop",
+    "asset_key": "calligraphy_tree",
+    "sfx_key": "soft_leaves",
+    "interactive": null
+  },
+  {
+    "id": "card_7",
+    "order": 7,
+    "hijri_year": "Today",
+    "title_ar": "حَدِيثٌ وَاحِدٌ كُلَّ يَوْمٍ",
+    "title_en": "One Hadith a Day",
+    "body_ar": "هَذَا الْكِتَابُ لَيْسَ لِلْعُلَمَاءِ فَقَطْ، بَلْ لَكَ أَيْضًا. سَنَقْرَأُهُ مَعًا خُطْوَةً بِخُطْوَةٍ—حَدِيثًا وَاحِدًا كُلَّ يَوْمٍ—نَتَأَمَّلُ فِيهِ الْمَتْنَ بِسُهُولَةٍ، وَنَسْتَكْشِفُ السَّنَدَ وَالرُّوَاةَ بِشَفَافِيَّةٍ وَوُضُوحٍ. هَلْ أَنْتَ مُسْتَعِدٌّ لِلْبَدْءِ بِالْحَدِيثِ الْأَوَّلِ؟",
+    "body_en": "This masterpiece isn't just for scholars—it's for you. Together, we'll explore it one Hadith a day: enjoying the Matn effortlessly, inspecting the Sanad and narrators visually, and laying out the historical facts transparently. Ready for Hadith #1?",
+    "media_type": "video_loop",
+    "asset_key": "sunrise_book",
+    "sfx_key": "dawn_ambience",
+    "interactive": {
+      "type": "cta",
+      "button_ar": "ابْدَأْ بِالْحَدِيثِ الْأَوَّلِ",
+      "button_en": "Start Hadith #1"
+    }
+  }
+]

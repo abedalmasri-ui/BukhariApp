@@ -39,3 +39,29 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+*.bak 
+
+# Local backups, audit scripts, logs & caches
+*.bak
+*.bak*
+__pycache__/
+sunnah_cache/
+assets_originals_backup/
+*.csv
+*.html
+*.txt
+*.log
+*.py
+*.js
+!metro.config.js
+!tailwind.config.js
+flagged_hadiths.json
+many_to_one_collisions.json
+narrator_chain_audit.json
+narrator_rebuild_report.json
+sunnah_*.json
+timeline_audit_report.json
+2b6d68ff-f9ec-5c44-8ca9-a01cb24330e0.jpg
+900000
+sanad
+assets/db/bukhari.db.bak
