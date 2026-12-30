@@ -13,6 +13,13 @@
    - Minimal technical implementation & edge cases
 3. **Decision & Execution:** Antigravity synthesizes the input, makes the final call, executes the approved changes (or explicitly delegates one scoped task), verifies, and presents the diff for release.
 
+## Shared Folder Bus Workflow (`docs/consultation/`)
+To avoid copy-pasting long prompts between desktop apps, all consultations run through `docs/consultation/`:
+- `brief.md` — Written by **Antigravity** (problem statement, relevant files/lines, constraints, questions).
+- `grok.md` — Written by **Grok Build** (read-only critique: UX, culture, edge cases). Must NOT edit code or DB.
+- `claude.md` — Written by **Claude Code** (read-only critique: architecture, RTL, language, edge cases). Must NOT edit code or DB.
+- `decision.md` — Written by **Antigravity** (synthesis of both critiques, final call, and exact minimal plan). Wait for explicit user approval before editing code, DB, or running builds.
+
 ## Project Context & Architecture
 
 - **Entry point:** `App.tsx` at project root (not Expo Router `src/app/`).
