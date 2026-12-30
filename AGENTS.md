@@ -1,41 +1,21 @@
-This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
+## Multi-Agent Workflow (Bukhari App)
 
-## Expo has changed — do not trust your training data
+- **Master Developer:** Antigravity — owns architecture, edits, git commits, and EAS builds.
+- **Advisors / Assistants:** Claude Code & Grok Build — code review, debugging, RTL/UI audits, and SQLite/Python verification scripts. Do not overwrite files simultaneously without coordinating through git branches or diff review.
 
-Expo ships breaking changes every SDK release. APIs you remember are likely renamed, moved, or removed. Before writing any code that touches an Expo, EAS, or React Native API:
+## Project Context & Architecture
 
-1. Read the major version of the `expo` package in `package.json`.
-2. Fetch the matching versioned docs: `https://docs.expo.dev/versions/v<major>.0.0/`
-3. For anything else, fetch https://docs.expo.dev/llms.txt — an index of all Expo docs with corrections to common LLM misconceptions. Follow its links to the specific page you need; never answer from memory.
+- **Entry point:** `App.tsx` at project root (not Expo Router `src/app/`).
+- **Database:** `assets/db/bukhari.db` (~43.12 MB / 45,211,648 bytes). Kept clean; `.easignore` excludes `backups/` and junk from EAS uploads.
+- **Current Release Live on Closed Testing (Alpha):** Version `1.0.1` (Android `versionCode: 15`).
+  - Bottom tab label shortened to `الكتب` for baseline alignment.
+  - `rtlText` wrapped with Unicode `\u200F` for period anchoring on Android.
+  - Hadiths #209 and #4903 split cleanly.
+- **Support / Tester Email:** `almasridigital.support@gmail.com` (forwarded to `abed.almasri@gmail.com` under label `Bukhari App`).
 
-## Commands
+## Immediate Backlog (for 1.0.2 / versionCode 16)
 
-Use `bunx` instead of `npx` if the project uses bun (`bun.lock` present).
-
-```bash
-npx expo install <package>  # ALWAYS use instead of npm/yarn/pnpm/bun add — resolves SDK-compatible versions
-npx expo start              # start the dev server
-npx expo lint               # lint
-npx tsc --noEmit            # typecheck
-npx expo-doctor             # diagnose dependency and config issues
-npx expo install --fix      # fix incompatible package versions
-```
-
-Run lint and typecheck before declaring any task done.
-
-## Navigation & Routing
-
-- Use **Expo Router** for all navigation. Routes live in `src/app/` — every file there is a screen, `_layout.tsx` files define navigators. Keep non-route code (components, hooks, utils) outside `src/app/`.
-- Import `Link`, `router`, and `useLocalSearchParams` from `expo-router`.
-- Docs: https://docs.expo.dev/router/introduction.md
-
-## Building with EAS
-
-Use EAS to build, sign, and submit the app in the cloud (`eas build`, `eas submit`) and to ship over-the-air updates (`eas update`) — no local Xcode or Android Studio required. Run EAS CLI as `bunx eas-cli <command>` in Bun projects, or `npx eas-cli@latest <command>` otherwise; substitute that for bare `eas` in docs examples.
-Docs: https://docs.expo.dev/eas/index.md
-
-## Rules
-
-- If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
-- Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
-- Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+1. Increment `app.json` to `1.0.2` (`versionCode: 16`).
+2. Flip search bar layout to RTL (`flexDirection: 'row-reverse'` / `textAlign: 'right'`) so the magnifying glass icon sits at the end (reported by Rida).
+3. Inspect and fix Hadith #408 (part of matn mixed into sanad) and Hadith #4832 (missing text) in `assets/db/bukhari.db`.
+4. Future cycle: audit remaining ~920 hadith splits.
