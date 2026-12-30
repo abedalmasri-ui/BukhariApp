@@ -1,0 +1,11 @@
+node_modules/
+.expo/
+.git/
+backups/
+*.db.bak
+bukhari_backup_*.db
+bukhari_pre_*.db
+proposed_splits.txt
+dist/
+web-build/
+*.bak* 

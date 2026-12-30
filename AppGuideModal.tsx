@@ -93,7 +93,7 @@ const SECTIONS: GuideSection[] = [
       },
       {
         icon: '📚',
-        labelAr: 'كتب صحيح البخاري',
+        labelAr: 'الكتب',
         labelEn: 'Books of Saheeh Bukhari',
         descAr: 'تصفّح كتب البخاري الـ 97 كاملة، أو ابحث باسم الكتاب، أو انتقل مباشرة برقم الحديث.',
         descEn: 'Browse all 97 books, filter by title, or jump straight to a hadith number.',

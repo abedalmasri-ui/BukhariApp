@@ -28,6 +28,9 @@ const TOP_SAFE_BOUND = 115;
 const BOTTOM_BARS_CLEARANCE = 235;
 
 type FeedbackFabProps = {
+  hideFab?: boolean;
+  externalOpen?: boolean;
+  onExternalClose?: () => void;
   isAr: boolean;
   isDark: boolean;
   tab: string;
@@ -50,6 +53,9 @@ const CATEGORIES: { key: CategoryKey; ar: string; en: string }[] = [
 const clamp = (val: number, min: number, max: number) => Math.max(min, Math.min(max, val));
 
 export default function FeedbackFab({
+  hideFab,
+  externalOpen,
+  onExternalClose,
   isAr,
   isDark,
   tab,
@@ -62,6 +68,7 @@ export default function FeedbackFab({
   const { width: winW, height: winH } = useWindowDimensions();
 
   const [visible, setVisible] = useState(false);
+  useEffect(() => { if (externalOpen) setVisible(true); }, [externalOpen]);
   const [category, setCategory] = useState<CategoryKey>('hadith');
   const [message, setMessage] = useState('');
   const [kbHeight, setKbHeight] = useState(0);
@@ -314,7 +321,7 @@ export default function FeedbackFab({
     try {
       await Linking.openURL(mailtoUrl);
       setMessage('');
-      setVisible(false);
+      setVisible(false); onExternalClose?.();
     } catch {
       Alert.alert(
         isAr ? 'تطبيق البريد غير مُعد' : 'No Mail App Configured',
@@ -331,7 +338,7 @@ export default function FeedbackFab({
                 message: `To: ${SUPPORT_EMAIL}\nSubject: ${subject}\n\n${body}`,
               });
               setMessage('');
-              setVisible(false);
+              setVisible(false); onExternalClose?.();
             },
           },
         ]
@@ -350,6 +357,7 @@ export default function FeedbackFab({
 
   return (
     <>
+      {!hideFab ? (
       <Animated.View
         {...panResponder.panHandlers}
         onLayout={(e) => {
@@ -382,6 +390,7 @@ export default function FeedbackFab({
           </Text>
         </View>
       </Animated.View>
+      ) : null}
 
       <Modal
         visible={visible}
@@ -412,7 +421,7 @@ export default function FeedbackFab({
               <TouchableOpacity
                 onPress={() => {
                   Keyboard.dismiss();
-                  setVisible(false);
+                  setVisible(false); onExternalClose?.();
                 }}
                 style={styles.closeBtn}
               >

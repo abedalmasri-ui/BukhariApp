@@ -1,3 +1,4 @@
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import FeedbackFab from './FeedbackFab';
 import QuickGuideModal from './QuickGuideModal';
@@ -13,7 +14,6 @@ import {
   FlatList,
   Image,
   PanResponder,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
@@ -23,6 +23,7 @@ import {
   Modal,
   Alert,
   AppState,
+  BackHandler,
   Easing,
   InputAccessoryView,
   Keyboard,
@@ -157,7 +158,7 @@ type ScholarlyNote = {
   context_en: string;
 };
 
-const rtlText = (text?: string | null) => (text ? `\u200F${text}` : '');
+const rtlText = (text?: string | null) => (text ? `\u200F${text}\u200F` : '');
 
 const GEN_AR: Record<string, string> = {
   '1': 'الجيل الأول',
@@ -415,6 +416,7 @@ function MainApp() {
     } catch {}
   };
   const [showMilestones, setShowMilestones] = useState<boolean>(false);
+  const [showFeedback, setShowFeedback] = useState(false);
   const [showAppGuide, setShowAppGuide] = useState<boolean>(false);
   const [randomSeenIds, setRandomSeenIds] = useState<number[]>([]);
   const randomSeenSetRef = useRef<Set<number>>(new Set());
@@ -1170,6 +1172,66 @@ function MainApp() {
   const [hadithGroupMode, setHadithGroupMode] = useState<'all' | 'topic'>('all');
   const [selectedTopicId, setSelectedTopicId] = useState<number | null>(null);
 
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const onBackPress = () => {
+      if (showSplash) { setShowSplash(false); return true; }
+      if (showQuickSearchModal) { Keyboard.dismiss(); setShowQuickSearchModal(false); return true; }
+      if (showSettings) { setShowSettings(false); return true; }
+      if (showBookmarksModal) { setShowBookmarksModal(false); setNotebookEditTarget(null); return true; }
+      if (showShareModal) { setShowShareModal(false); return true; }
+      if (timelineExport) { setTimelineExport(null); return true; }
+      if (showMilestones) { setShowMilestones(false); return true; }
+      if (showAppGuide) { setShowAppGuide(false); return true; }
+      if (tab === 'narrators') {
+        if (selectedNarrator) {
+          if (hadithGroupMode === 'topic' && selectedTopicId !== null) {
+            setSelectedTopicId(null);
+          } else {
+            setSelectedNarrator(null);
+          }
+          return true;
+        }
+        if (showBadgeGuide) { setShowBadgeGuide(false); return true; }
+        if (narratorFromHadith || narratorView === 'chain') {
+          setTab('today');
+          return true;
+        }
+        setTab('story');
+        return true;
+      }
+      if (tab === 'books') {
+        if (selectedBook) { setSelectedBook(null); return true; }
+        setTab('story');
+        return true;
+      }
+      if (tab === 'today') {
+        setTab('story');
+        return true;
+      }
+      return false;
+    };
+    const sub = BackHandler.addEventListener('hardwareBackPress', onBackPress);
+    return () => sub.remove();
+  }, [
+    tab,
+    selectedNarrator,
+    hadithGroupMode,
+    selectedTopicId,
+    showBadgeGuide,
+    narratorFromHadith,
+    narratorView,
+    selectedBook,
+    showSplash,
+    showQuickSearchModal,
+    showSettings,
+    showBookmarksModal,
+    showShareModal,
+    timelineExport,
+    showMilestones,
+    showAppGuide,
+  ]);
+
   const isAr = true;
   const currentCard = introStory[cardIndex];
   const isFirstStory = cardIndex === 0;
@@ -1533,7 +1595,7 @@ function MainApp() {
 
 
   return (
-    <SafeAreaView style={styles.container}>
+    <SafeAreaProvider><SafeAreaView style={styles.container} edges={["top","bottom"]}>
       <Modal visible={showSplash} transparent animationType="none" onRequestClose={() => setShowSplash(false)}>
         <TouchableOpacity
           activeOpacity={1}
@@ -1686,6 +1748,10 @@ function MainApp() {
             <Text style={[styles.themeBtnText, { fontSize: 16, fontWeight: '800' }]}>
               {isAr ? '؟' : '?'}
             </Text>
+          </TouchableOpacity>
+          {/* headerFeedbackBtn_v1 */}
+          <TouchableOpacity style={[styles.themeBtn, { width: 38 }]} onPress={() => setShowFeedback(true)} accessibilityLabel={isAr ? "شارك رأيك" : "Share Feedback"}>
+            <Text style={styles.themeBtnText}>💬</Text>
           </TouchableOpacity>
         </View>
         <Text style={styles.headerTitle} numberOfLines={1}>
@@ -2253,11 +2319,12 @@ function MainApp() {
               <FlatList
                 data={filteredBooks}
                 keyExtractor={(item) => String(item.id)}
+                keyboardShouldPersistTaps="handled"
                 contentContainerStyle={{ paddingBottom: 20 }}
                 renderItem={({ item }) => (
                   <TouchableOpacity
                     style={[styles.bookCard, isAr && styles.rowRtl]}
-                    onPress={() => openBook(item)}
+                    onPress={() => { Keyboard.dismiss(); openBook(item); }}
                   >
                     <View style={styles.bookNumBadge}>
                       <Text style={styles.bookNumText}>{item.id}</Text>
@@ -3267,7 +3334,7 @@ function MainApp() {
           }}
           style={styles.tabItem}
         >
-          <Text numberOfLines={2} style={[styles.tabText, tab === 'books' && styles.tabActive, { fontSize: 11, textAlign: 'center', lineHeight: 14, paddingHorizontal: 2 }]}>{isAr ? rtlText('كتب صحيح البخاري') : 'Books of Saheeh Bukhari'}</Text>
+          <Text style={[styles.tabText, tab === 'books' && styles.tabActive]}>{isAr ? 'الكتب' : 'Books'}</Text>
         </TouchableOpacity>
         <TouchableOpacity
           onPress={() => {
@@ -3623,6 +3690,9 @@ function MainApp() {
 
     
       <FeedbackFab
+        hideFab={true}
+        externalOpen={showFeedback}
+        onExternalClose={() => setShowFeedback(false)}
         isAr={isAr}
         isDark={isDark}
         tab={tab}
@@ -3674,7 +3744,7 @@ function MainApp() {
         isAr={isAr}
         isDark={isDark}
       />
-</SafeAreaView>
+</SafeAreaView></SafeAreaProvider>
   );
 }
 
@@ -3690,7 +3760,7 @@ export default function App() {
     >
       <SQLiteProvider
         databaseName="bukhari_v26.db"
-        assetSource={{ assetId: require('./assets/db/bukhari.db') }}
+        assetSource={{ assetId: require('./assets/db/bukhari.db'), forceOverwrite: true }}
       >
         <MainApp />
       </SQLiteProvider>

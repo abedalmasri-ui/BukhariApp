@@ -2,7 +2,7 @@
   "expo": {
     "name": "BukhariApp",
     "slug": "BukhariApp",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -11,7 +11,8 @@
       "bundleIdentifier": "com.almasridigital.bukhariapp",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
-      }
+      },
+      "buildNumber": "3"
     },
     "android": {
       "adaptiveIcon": {
@@ -21,7 +22,8 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.almasridigital.bukhariapp"
+      "package": "com.almasridigital.bukhariapp",
+      "versionCode": 13
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -29,7 +31,8 @@
     "plugins": [
       "expo-sqlite",
       "expo-router",
-      "expo-sharing"
+      "expo-sharing",
+      "expo-status-bar"
     ],
     "extra": {
       "router": {
