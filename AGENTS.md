@@ -1,7 +1,17 @@
-## Multi-Agent Workflow (Bukhari App)
+## Multi-Agent Governance (Bukhari App)
 
-- **Master Developer:** Antigravity — owns architecture, edits, git commits, and EAS builds.
-- **Advisors / Assistants:** Claude Code & Grok Build — code review, debugging, RTL/UI audits, and SQLite/Python verification scripts. Do not overwrite files simultaneously without coordinating through git branches or diff review.
+### Roles & Authority
+- **Antigravity — Product Owner & Lead Developer:** Holds final say on architecture, UX decisions, git commits, and EAS builds. Only Antigravity edits production code or `assets/db/bukhari.db`, **unless** it explicitly delegates a specific code task to Claude Code or Grok Build.
+- **Claude Code — Consulting Partner (UX, Language & Technical Architecture):** Advisory by default (read-only unless explicitly asked to execute code). Evaluates human experience, Arabic/English RTL ergonomics, classical hadith terminology, and code maintainability.
+- **Grok Build — Consulting Partner (Product Critique, Culture & Edge Cases):** Advisory by default (read-only unless explicitly asked to execute code). Challenges unnecessary UI friction, evaluates target user mental models (everyday readers vs. students of knowledge), and flags edge cases or cultural nuances.
+
+### Consultation Workflow (Before Major UX/Code Changes)
+1. **Pause & Brief:** Antigravity writes a short brief for the feature/problem (user feedback, current code behavior, constraints) — either in chat or in `docs/consultation-current.md`.
+2. **Independent Critique:** Claude Code and Grok Build review read-only and return concise, opinionated recommendations covering:
+   - Human experience & mental model (how Arabic-speaking readers actually search/think about hadith)
+   - Language, culture & RTL behavior
+   - Minimal technical implementation & edge cases
+3. **Decision & Execution:** Antigravity synthesizes the input, makes the final call, executes the approved changes (or explicitly delegates one scoped task), verifies, and presents the diff for release.
 
 ## Project Context & Architecture
 
@@ -15,7 +25,7 @@
 
 ## Immediate Backlog (for 1.0.2 / versionCode 16)
 
-1. Increment `app.json` to `1.0.2` (`versionCode: 16`).
-2. Flip search bar layout to RTL (`flexDirection: 'row-reverse'` / `textAlign: 'right'`) so the magnifying glass icon sits at the end (reported by Rida).
-3. Inspect and fix Hadith #408 (part of matn mixed into sanad) and Hadith #4832 (missing text) in `assets/db/bukhari.db`.
+1. Increment `app.json` to `1.0.2` (`versionCode: 16`). *(Done locally, uncommitted)*
+2. Flip search bar layout to RTL (`flexDirection: 'row-reverse'` / `textAlign: 'right'`) so the magnifying glass icon sits at the end (reported by Rida). *(Fixed locally, uncommitted; awaiting consultation on unified Books-tab search UX)*
+3. Inspect and fix Hadith #408 (part of matn mixed into sanad) and Hadith #4832 (missing text) in `assets/db/bukhari.db`. *(Fixed locally, uncommitted; FTS rebuilt & verified)*
 4. Future cycle: audit remaining ~920 hadith splits.

@@ -30,6 +30,7 @@ import {
   Platform,
 } from 'react-native';
 import { SQLiteProvider, useSQLiteContext } from 'expo-sqlite';
+import { Ionicons } from '@expo/vector-icons';
 import introStory from './assets/data/intro_story.json';
 import methodologyCards from './assets/data/methodology_cards.json';
 
@@ -518,7 +519,10 @@ function MainApp() {
     };
   }, [showQuickSearchModal]);
   const [quickQuery, setQuickQuery] = useState<string>('');
+  const [quickMode, setQuickMode] = useState<'text' | 'number' | 'narrator'>('text');
   const [quickResults, setQuickResults] = useState<{ id_in_book: number; chapter_ar?: string; matn_ar?: string; arabic_full?: string }[]>([]);
+  const [quickHasMore, setQuickHasMore] = useState<boolean>(false);
+  const [quickOutOfRange, setQuickOutOfRange] = useState<boolean>(false);
   const [quickSearching, setQuickSearching] = useState<boolean>(false);
 
   useEffect(() => {
@@ -607,28 +611,55 @@ function MainApp() {
   };
 
   const normalizeDigits = (str: string) =>
-    str.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).trim();
+    str
+      .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+      .replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
+      .trim();
 
   const normalizeArabic = (str: string) =>
     str
-      .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+      .replace(/[\u064B-\u065F\u0670\u0640\u06D6-\u06ED]/g, '')
       .replace(/[أإآٱ]/g, 'ا')
+      .replace(/ؤ/g, 'و')
+      .replace(/ئ/g, 'ي')
       .replace(/ى/g, 'ي')
       .replace(/ة/g, 'ه')
       .toLowerCase();
 
   const searchIndexCache = (globalThis as any).__bukhariSearchIndex as
-    | Array<{ id_in_book: number; chapter_ar?: string; matn_ar?: string; arabic_full?: string; norm: string }>
+    | Array<{ id_in_book: number; chapter_ar?: string; matn_ar?: string; arabic_full?: string; matnNorm: string; fullNorm: string }>
     | undefined;
 
-  const runQuickSearch = async (text: string) => {
+  const openNarratorSearchHandoff = (rawQuery?: string) => {
+    const q = (rawQuery ?? quickQuery).trim();
+    Keyboard.dismiss();
+    setShowQuickSearchModal(false);
+    setNarratorView('all');
+    setNarratorFromHadith(false);
+    setSearch(q);
+    setTab('narrators');
+  };
+
+  const runQuickSearch = async (text: string, modeOverride?: 'text' | 'number' | 'narrator') => {
+    const mode = modeOverride ?? quickMode;
     setQuickQuery(text);
+    setQuickOutOfRange(false);
+    setQuickHasMore(false);
     const cleaned = normalizeDigits(text);
+    if (mode === 'narrator') {
+      setQuickResults([]);
+      setQuickSearching(false);
+      return;
+    }
     if (!db || cleaned.length < 1) {
       setQuickResults([]);
       return;
     }
-    if (/^\d+$/.test(cleaned)) {
+    if (mode === 'number' || /^\d+$/.test(cleaned)) {
+      if (!/^\d+$/.test(cleaned)) {
+        setQuickResults([]);
+        return;
+      }
       const num = parseInt(cleaned, 10);
       if (num >= 1 && num <= maxHadithId) {
         setQuickSearching(true);
@@ -648,6 +679,7 @@ function MainApp() {
         setQuickSearching(false);
       } else {
         setQuickResults([]);
+        setQuickOutOfRange(true);
       }
       return;
     }
@@ -658,7 +690,7 @@ function MainApp() {
     setQuickSearching(true);
     try {
       let index = searchIndexCache || (globalThis as any).__bukhariSearchIndex;
-      if (!index) {
+      if (!index || (index.length > 0 && typeof index[0].matnNorm !== 'string')) {
         const allRows = await db.getAllAsync<{ id_in_book: number; chapter_ar?: string; matn_ar?: string; arabic_full?: string }>(
           `SELECT h.id_in_book, c.arabic AS chapter_ar, h.matn_ar, h.arabic_full
            FROM hadiths h
@@ -666,24 +698,56 @@ function MainApp() {
         );
         index = (allRows || []).map((r) => ({
           ...r,
-          norm: normalizeArabic(`${r.matn_ar || ''} ${r.arabic_full || ''} ${r.chapter_ar || ''}`),
+          matnNorm: normalizeArabic(`${r.matn_ar || ''} ${r.chapter_ar || ''}`),
+          fullNorm: normalizeArabic(`${r.arabic_full || ''} ${r.chapter_ar || ''}`),
         }));
         (globalThis as any).__bukhariSearchIndex = index;
       }
       const tokens = normalizeArabic(cleaned).split(/\s+/).filter(Boolean);
-      const matched: Array<{ id_in_book: number; chapter_ar?: string; matn_ar?: string; arabic_full?: string }> = [];
+      const matnHits: Array<{ id_in_book: number; chapter_ar?: string; matn_ar?: string; arabic_full?: string }> = [];
+      const sanadHits: Array<{ id_in_book: number; chapter_ar?: string; matn_ar?: string; arabic_full?: string }> = [];
+      let totalHits = 0;
       for (let i = 0; i < index.length; i++) {
         const row = index[i];
-        if (tokens.every((t) => row.norm.includes(t))) {
-          matched.push(row);
-          if (matched.length >= 30) break;
+        if (tokens.every((t) => row.matnNorm.includes(t))) {
+          totalHits += 1;
+          if (matnHits.length < 30) matnHits.push(row);
+        } else if (tokens.every((t) => row.fullNorm.includes(t))) {
+          totalHits += 1;
+          if (matnHits.length + sanadHits.length < 30) sanadHits.push(row);
         }
       }
-      setQuickResults(matched);
+      setQuickResults([...matnHits, ...sanadHits].slice(0, 30));
+      setQuickHasMore(totalHits > 30);
     } catch {
       setQuickResults([]);
+      setQuickHasMore(false);
     }
     setQuickSearching(false);
+  };
+
+  const handleQuickSubmit = () => {
+    if (quickMode === 'narrator') {
+      openNarratorSearchHandoff();
+      return;
+    }
+    const cleaned = normalizeDigits(quickQuery);
+    if (/^\d+$/.test(cleaned)) {
+      const num = parseInt(cleaned, 10);
+      if (num >= 1 && num <= maxHadithId) {
+        Keyboard.dismiss();
+        setHadithSource('sequential');
+        setSeqHadithId(num);
+        setHadithId(num);
+        setShowQuickSearchModal(false);
+        setSelectedBook(null);
+        setTab('today');
+        return;
+      }
+      setQuickOutOfRange(true);
+      return;
+    }
+    Keyboard.dismiss();
   };
 
   const [readIds, setReadIds] = useState<number[]>([]);
@@ -1111,7 +1175,6 @@ function MainApp() {
   // Books & Chapters Index state
   const [books, setBooks] = useState<BookChapter[]>([]);
   const [bookSearch, setBookSearch] = useState('');
-  const [jumpInput, setJumpInput] = useState('');
   const [selectedBook, setSelectedBook] = useState<BookChapter | null>(null);
   const [bookHadiths, setBookHadiths] = useState<BookHadith[]>([]);
 
@@ -1380,26 +1443,15 @@ function MainApp() {
     setBookHadiths(rows);
   }
 
-  function handleJumpToHadith() {
-    const num = parseInt(jumpInput.trim(), 10);
-    if (!isNaN(num) && num >= 1 && num <= maxHadithId) {
-      setHadithSource('sequential');
-      setSeqHadithId(num);
-      setHadithId(num);
-      setJumpInput('');
-      setSelectedBook(null);
-      setTab('today');
-    }
-  }
-
   const filteredBooks = useMemo(() => {
-    const q = bookSearch.trim().toLowerCase();
-    if (!q) return books;
+    const raw = normalizeDigits(bookSearch);
+    if (!raw) return books;
+    const normQ = normalizeArabic(raw);
     return books.filter(
       (b) =>
-        (b.arabic && b.arabic.toLowerCase().includes(q)) ||
-        (b.english && b.english.toLowerCase().includes(q)) ||
-        String(b.id) === q
+        (b.arabic && normalizeArabic(b.arabic).includes(normQ)) ||
+        (b.english && b.english.toLowerCase().includes(raw.toLowerCase())) ||
+        String(b.id) === raw
     );
   }, [books, bookSearch]);
 
@@ -2285,33 +2337,47 @@ function MainApp() {
             </View>
           ) : (
             <View style={{ flex: 1, paddingHorizontal: 16, paddingTop: 10 }}>
-              <View style={[styles.jumpRow, isAr && styles.rowRtl]}>
-                <TextInput
-                  style={[styles.jumpInput, isAr && styles.rtl]}
-                  placeholder={isAr ? `انتقل لحديث (1 - ${maxHadithId})...` : `Jump to Hadith # (1-${maxHadithId})...`}
-                  placeholderTextColor="#888"
-                  keyboardType="number-pad"
-                  value={jumpInput}
-                  onChangeText={setJumpInput}
-                inputAccessoryViewID={Platform.OS === 'ios' ? 'bukhariMainKbBar' : undefined}
-                  onSubmitEditing={handleJumpToHadith}
-                />
-                <TouchableOpacity style={styles.jumpBtn} onPress={handleJumpToHadith}>
-                  <Text style={styles.jumpBtnText}>{isAr ? 'انتقال' : 'Go'}</Text>
-                </TouchableOpacity>
-              </View>
               <TouchableOpacity
-                style={[styles.searchInput, isAr && styles.rowRtl, { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderWidth: 1, borderColor: '#B45309' }]}
+                style={[
+                  styles.searchInput,
+                  {
+                    flexDirection: isAr ? 'row-reverse' : 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    borderWidth: 1,
+                    borderColor: '#B45309',
+                    gap: 8,
+                  },
+                ]}
                 onPress={() => setShowQuickSearchModal(true)}
               >
-                <Text style={{ color: '#B45309', fontWeight: '600' }}>
-                  {isAr ? '🔍 ابحث في نص الأحاديث (بالكلمة أو الرقم)...' : '🔍 Search full Hadith text or number...'}
+                <Text
+                  style={[
+                    { color: '#B45309', fontWeight: '600', flex: 1 },
+                    isAr && { textAlign: 'right', writingDirection: 'rtl' },
+                  ]}
+                  numberOfLines={1}
+                >
+                  {isAr ? rtlText('ابحث في الأحاديث أو برقم الحديث...') : 'Search hadiths or jump by number...'}
                 </Text>
+                <Ionicons name="search-outline" size={18} color="#B45309" />
               </TouchableOpacity>
               <TextInput
-                style={[styles.searchInput, isAr && styles.rtl]}
-                placeholder={isAr ? 'تصفية قائمة الكتب والأبواب...' : 'Filter books & chapters...'}
-                placeholderTextColor="#888"
+                style={[
+                  styles.searchInput,
+                  {
+                    paddingVertical: 8,
+                    paddingHorizontal: 10,
+                    fontSize: 13.5,
+                    backgroundColor: 'transparent',
+                    borderColor: isDark ? '#2E3646' : '#E2D9C8',
+                    marginBottom: 8,
+                    textAlign: isAr ? 'right' : 'left',
+                    writingDirection: isAr ? 'rtl' : 'ltr',
+                  },
+                ]}
+                placeholder={isAr ? 'تصفية الكتب...' : 'Filter books...'}
+                placeholderTextColor={isDark ? '#8E98AD' : '#78716C'}
                 value={bookSearch}
                 onChangeText={setBookSearch}
                 inputAccessoryViewID={Platform.OS === 'ios' ? 'bukhariMainKbBar' : undefined}
@@ -3575,8 +3641,10 @@ function MainApp() {
               },
             ]}
           >
-            <View style={[styles.settingsHeader, styles.rowRtl]}>
-              <Text style={styles.settingsTitle}>{rtlText('بحث سريع في الأحاديث')}</Text>
+            <View style={[styles.settingsHeader, isAr && styles.rowRtl]}>
+              <Text style={styles.settingsTitle}>
+                {isAr ? rtlText('بحث سريع في الأحاديث') : 'Quick Search'}
+              </Text>
               <TouchableOpacity
                 style={styles.settingsCloseBtn}
                 onPress={() => { Keyboard.dismiss(); setShowQuickSearchModal(false); }}
@@ -3584,15 +3652,53 @@ function MainApp() {
                 <Text style={styles.settingsCloseText}>✕</Text>
               </TouchableOpacity>
             </View>
-            <View style={{ flexDirection: 'row-reverse', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+            <View style={{ flexDirection: isAr ? 'row-reverse' : 'row', gap: 6, marginBottom: 8 }}>
+              {([
+                { key: 'text' as const, labelAr: 'النص', labelEn: 'Text' },
+                { key: 'number' as const, labelAr: 'الرقم', labelEn: 'Number' },
+                { key: 'narrator' as const, labelAr: 'الراوي', labelEn: 'Narrator' },
+              ]).map((m) => {
+                const active = quickMode === m.key;
+                return (
+                  <TouchableOpacity
+                    key={m.key}
+                    style={[styles.pill, active && styles.pillActive]}
+                    onPress={() => {
+                      setQuickMode(m.key);
+                      runQuickSearch(quickQuery, m.key);
+                    }}
+                  >
+                    <Text style={[styles.pillText, active && { color: isDark ? '#F4E4BC' : '#6E4E0A', fontWeight: '700' }]}>
+                      {isAr ? m.labelAr : m.labelEn}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+            <View style={{ flexDirection: isAr ? 'row-reverse' : 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
               <TextInput
-                style={[styles.searchInput, styles.rtl, { flex: 1, marginBottom: 0 }]}
+                style={[
+                  styles.searchInput,
+                  {
+                    flex: 1,
+                    marginBottom: 0,
+                    textAlign: isAr ? 'right' : 'left',
+                    writingDirection: isAr ? 'rtl' : 'ltr',
+                  },
+                ]}
                 value={quickQuery}
-                onChangeText={runQuickSearch}
-                placeholder="اكتب رقم الحديث (مثلاً 120) أو كلمة من النص..."
+                onChangeText={(t) => runQuickSearch(t)}
+                keyboardType={quickMode === 'number' ? 'number-pad' : 'default'}
+                placeholder={
+                  quickMode === 'number'
+                    ? (isAr ? `رقم الحديث (\u200E1–${maxHadithId}\u200E)` : `Hadith # (1–${maxHadithId})`)
+                    : quickMode === 'narrator'
+                      ? (isAr ? 'اسم الراوي...' : 'Narrator name...')
+                      : (isAr ? 'اكتب كلمة من الحديث...' : 'Type a word from the hadith...')
+                }
                 placeholderTextColor={isDark ? '#8E98AD' : '#78716C'}
                 returnKeyType="search"
-                onSubmitEditing={() => Keyboard.dismiss()}
+                onSubmitEditing={handleQuickSubmit}
                 inputAccessoryViewID={Platform.OS === 'ios' ? 'bukhariModalKbBar' : undefined}
                 autoFocus
               />
@@ -3600,16 +3706,52 @@ function MainApp() {
                 onPress={() => Keyboard.dismiss()}
                 style={{ paddingHorizontal: 12, paddingVertical: 11, borderRadius: 10, backgroundColor: '#B45309' }}
               >
-                <Text style={{ color: '#FFF', fontWeight: '700', fontSize: 13 }}>⌄ إخفاء</Text>
+                <Text style={{ color: '#FFF', fontWeight: '700', fontSize: 13 }}>
+                  {isAr ? '⌄ إخفاء' : 'Hide'}
+                </Text>
               </TouchableOpacity>
             </View>
-            {quickSearching ? (
+            {quickMode === 'narrator' ? (
+              <TouchableOpacity
+                style={[
+                  styles.miniHadithCard,
+                  {
+                    borderColor: '#B45309',
+                    flexDirection: isAr ? 'row-reverse' : 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 8,
+                  },
+                ]}
+                onPress={() => openNarratorSearchHandoff()}
+              >
+                <Text
+                  style={[
+                    { color: '#B45309', fontWeight: '700', flex: 1 },
+                    isAr && { textAlign: 'right', writingDirection: 'rtl' },
+                  ]}
+                >
+                  {quickQuery.trim()
+                    ? (isAr ? rtlText(`ابحث عن «${quickQuery.trim()}» في قسم الرواة`) : `Search "${quickQuery.trim()}" in Narrators`)
+                    : (isAr ? rtlText('انتقل إلى البحث في قسم الرواة') : 'Open Narrators search')}
+                </Text>
+                <Ionicons name="search-outline" size={18} color="#B45309" />
+              </TouchableOpacity>
+            ) : quickSearching ? (
               <Text style={[styles.narratorMeta, { textAlign: 'center', paddingVertical: 16 }]}>
-                {rtlText('جاري البحث...')}
+                {isAr ? rtlText('جاري البحث...') : 'Searching...'}
+              </Text>
+            ) : quickOutOfRange ? (
+              <Text style={[styles.narratorMeta, { textAlign: 'center', paddingVertical: 16 }]}>
+                {isAr ? rtlText(`لا يوجد حديث بهذا الرقم. الأحاديث من 1 إلى ${maxHadithId}.`) : `No hadith with that number. Range is 1–${maxHadithId}.`}
+              </Text>
+            ) : quickQuery.trim().length > 0 && quickMode === 'text' && !/^\d+$/.test(normalizeDigits(quickQuery)) && normalizeDigits(quickQuery).length < 2 ? (
+              <Text style={[styles.narratorMeta, { textAlign: 'center', paddingVertical: 16 }]}>
+                {isAr ? rtlText('اكتب حرفين على الأقل.') : 'Type at least 2 characters.'}
               </Text>
             ) : quickQuery.trim().length > 0 && quickResults.length === 0 ? (
               <Text style={[styles.narratorMeta, { textAlign: 'center', paddingVertical: 16 }]}>
-                {rtlText('لا توجد نتائج مطابقة.')}
+                {isAr ? rtlText('لا توجد نتائج مطابقة.') : 'No matching results.'}
               </Text>
             ) : (
               <ScrollView
@@ -3629,14 +3771,21 @@ function MainApp() {
                       setTab('today');
                     }}
                   >
-                    <Text style={[styles.miniHadithNum, styles.rtl]}>
-                      {rtlText(`حديث رقم ${item.id_in_book}${item.chapter_ar ? ` — ${item.chapter_ar}` : ''}`)}
+                    <Text style={[styles.miniHadithNum, isAr && styles.rtl]}>
+                      {isAr
+                        ? rtlText(`حديث رقم ${item.id_in_book}${item.chapter_ar ? ` — ${item.chapter_ar}` : ''}`)
+                        : `Hadith #${item.id_in_book}${item.chapter_ar ? ` — ${item.chapter_ar}` : ''}`}
                     </Text>
-                    <Text style={[styles.miniHadithText, styles.rtl]} numberOfLines={2}>
-                      {rtlText(item.matn_ar || item.arabic_full || '')}
+                    <Text style={[styles.miniHadithText, isAr && styles.rtl]} numberOfLines={2}>
+                      {isAr ? rtlText(item.matn_ar || item.arabic_full || '') : (item.matn_ar || item.arabic_full || '')}
                     </Text>
                   </TouchableOpacity>
                 ))}
+                {quickHasMore && (
+                  <Text style={[styles.narratorMeta, { textAlign: 'center', paddingVertical: 10 }]}>
+                    {isAr ? rtlText('عرض أول 30 نتيجة.') : 'Showing first 30 results.'}
+                  </Text>
+                )}
               </ScrollView>
             )}
           </View>
