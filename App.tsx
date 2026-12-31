@@ -1472,7 +1472,7 @@ function MainApp() {
          FROM hadith_narrators hn
          LEFT JOIN narrators n ON hn.narrator_id = n.id
          WHERE hn.hadith_id = ?
-         ORDER BY hn.position ASC`,
+         ORDER BY hn.path_index ASC, hn.position ASC`,
         [row.id]
       );
       setChainNodes(chain);
@@ -1507,7 +1507,9 @@ function MainApp() {
       query += ' AND (n.name_ar LIKE ? OR n.name_en LIKE ?)';
       params.push(`%${search.trim()}%`, `%${search.trim()}%`);
     }
-    query += ' GROUP BY n.id ORDER BY hadith_count DESC LIMIT 80';
+    query += search.trim()
+      ? ' GROUP BY n.id ORDER BY hadith_count DESC'
+      : ' GROUP BY n.id HAVING hadith_count > 0 ORDER BY hadith_count DESC';
     const rows = await db.getAllAsync<Narrator>(query, params);
     setNarrators(rows);
   }
@@ -1520,8 +1522,8 @@ function MainApp() {
        LEFT JOIN hadith_narrators hn ON n.id = hn.narrator_id
        WHERE n.badge = ?
        GROUP BY n.id
-       ORDER BY hadith_count DESC
-       LIMIT 100`,
+       HAVING hadith_count > 0
+       ORDER BY hadith_count DESC`,
       [badge]
     );
     setGuideNarrators(rows);
@@ -2797,11 +2799,23 @@ function MainApp() {
                 </View>
 
                 <Text style={[styles.sectionHeader, isAr && styles.rtl]}>
-                  {isAr
-                    ? rtlText(`أحاديث هذا الراوي (${narratorHadiths.length})`)
-                    : `Hadiths Narrated (${narratorHadiths.length})`}
+                  {narratorHadiths.length === 0
+                    ? (isAr ? rtlText('أحاديث هذا الراوي') : 'Hadiths Linked')
+                    : isAr
+                      ? rtlText(`أحاديث هذا الراوي (${narratorHadiths.length})`)
+                      : `Hadiths Narrated (${narratorHadiths.length})`}
                 </Text>
 
+                {narratorHadiths.length === 0 ? (
+                  <View style={styles.noteBox}>
+                    <Text style={[styles.noteText, isAr && styles.rtl]}>
+                      {isAr
+                        ? rtlText('لا توجد أحاديث مربوطة بهذا السجل في التطبيق بعد.')
+                        : 'No hadiths are linked to this record in the app yet.'}
+                    </Text>
+                  </View>
+                ) : (
+                <>
                 <View style={[styles.segmentRow, isAr && styles.rowRtl]}>
                   <TouchableOpacity
                     style={[styles.segmentBtn, hadithGroupMode === 'all' && styles.segmentActive]}
@@ -2857,6 +2871,8 @@ function MainApp() {
                       </Text>
                     </TouchableOpacity>
                   ))
+                )}
+                </>
                 )}
               </ScrollView>
             </View>
@@ -2926,7 +2942,9 @@ function MainApp() {
                       </View>
                       <View style={styles.hadithCountPill}>
                         <Text style={styles.hadithCountText}>
-                          {item.hadith_count || 0} {isAr ? 'حديث' : 'Hadiths'}
+                          {(item.hadith_count || 0) > 0
+                            ? `${item.hadith_count} ${isAr ? 'حديث' : 'Hadiths'}`
+                            : (isAr ? 'بلا ربط' : 'Unlinked')}
                         </Text>
                       </View>
                     </TouchableOpacity>
@@ -3356,7 +3374,9 @@ function MainApp() {
                         </View>
                         <View style={styles.hadithCountPill}>
                           <Text style={styles.hadithCountText}>
-                            {item.hadith_count || 0} {isAr ? 'حديث' : 'Hadiths'}
+                            {(item.hadith_count || 0) > 0
+                              ? `${item.hadith_count} ${isAr ? 'حديث' : 'Hadiths'}`
+                              : (isAr ? 'بلا ربط' : 'Unlinked')}
                           </Text>
                         </View>
                       </TouchableOpacity>

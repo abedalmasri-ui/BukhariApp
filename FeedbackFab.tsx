@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import Constants from 'expo-constants';
 import {
   Alert,
   Animated,
@@ -19,7 +20,17 @@ import {
 } from 'react-native';
 
 const SUPPORT_EMAIL = 'almasridigital.support@gmail.com';
-const APP_VERSION = '1.0.0';
+const getAppVersionLabel = () => {
+  const version = Constants.nativeAppVersion ?? Constants.expoConfig?.version ?? 'unknown';
+  const build =
+    Constants.nativeBuildVersion ??
+    (Platform.OS === 'android'
+      ? Constants.expoConfig?.android?.versionCode
+      : Constants.expoConfig?.ios?.buildNumber);
+  return build != null && String(build).length > 0 ? `${version} (${build})` : version;
+};
+
+const APP_VERSION = getAppVersionLabel();
 const FAB_POS_KEY = '@bukhari_fab_pos_v1';
 const INPUT_LANG_KEY = '@bukhari_input_lang_v1';
 
