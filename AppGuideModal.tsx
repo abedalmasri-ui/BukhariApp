@@ -197,7 +197,7 @@ const SECTIONS: GuideSection[] = [
         icon: '🗂️',
         labelAr: 'بطاقات تصفية الطبقات',
         labelEn: 'Generation Filter Pills',
-        descAr: 'تصفّي القائمة إلى الصحابة، التابعين، أتباع التابعين، شيوخ البخاري (القرن ٣)، أو المرجع الموثّق.',
+        descAr: 'تصفّي القائمة إلى الصحابة، التابعين، أتباع التابعين، شيوخ البخاري (القرن 3)، أو المرجع الموثّق.',
         descEn: 'Filters narrators by Companions, Tabi’in, Taba’ Tabi’in, 3rd-century shaykhs, or verified reference.',
       },
       {

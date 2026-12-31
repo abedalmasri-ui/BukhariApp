@@ -1,135 +1,122 @@
-# Claude Code Critique: Awkward Sanad/Matn Splits, Split Tool & Reader Log (v1.1)
+# Claude Code Critique: Discoverability & Clarity Pass (v1.1)
 
 - **Author:** Claude Code (Consulting Partner: UX, Language & Technical Architecture)
 - **Status:** Critique complete, read-only. No code or DB was touched.
-- **Basis:** `brief.md` only. I did not query the DB for this round, so every rule below must be validated against the gold set (see 1.3) before anything is applied.
+- **Read for this critique:** `brief.md`, `App.tsx` progress block (~2206 to 2255), `SplitReviewModal.tsx` (91 to 290).
 
 ## Bottom line
 
-1. Fix the data first, in staged batches, anchored on the **already-linked narrator chain** (`hadith_narrators`), not on `قَالَ` pattern matching. `split_confidence` is a record of how the splitter matched, not of whether the split is right.
-2. The in-app tap-a-word tool with a local override and reversible log book is too much machinery for the problem. Ship a light **"report this split"** button (mailto, no local override) first. Add overrides only if reports show real demand.
-3. Reader Log is worth building, as a tab inside الدفتر, with a capped trail plus a compact read-set for progress.
-4. Classical rule for framing narratives: **the sanad ends at the last narrator in the chain; everything that narrator reports is matn, including companion framing.**
+1. **Reader Log:** make it a visible gold pill in the progress row, in the same style as the existing `حديث آخر ↻` pill, with a clock icon **and** the word `السجل`. Add a one-time hint. Do not touch the bottom bar.
+2. **Split Review:** the real problem is not the layout, it is that the picker asks the user to find one word among up to a thousand pills. Replace the wall of pills with a **short window around the current boundary plus nudge buttons**, put a **before/after preview on top**, and add a 2-step strip.
+3. **Analytics:** worth doing in 1.2, but only after the duplicate-narrator audit, and as a bar chart plus a PDF, not a Figma-style map of 1,550 names.
 
 ---
 
-## 1. Triage of the ~970 suspected splits
+## 1. `سجل القراءة` discoverability
 
-### 1.1 Do not trust `split_confidence`
-The brief already proves it: `#4983`, `#4705`, `#3542`, `#3748` are all `high`. The label measures "a pattern matched", and the pattern (the last `قَالَ` / `فَقَالَ` / `إِنَّ`) is the very bug. After the fix, relabel what you touch (for example `fixed_auto` vs `fixed_reviewed`) so the label becomes trustworthy again.
+### Why it is invisible
+In `App.tsx` the entry is a suffix inside a label: `التقدم العام: حديث ${hadithId} من ${maxHadithId} • السجل`. Three problems:
+- It is a **word in a sentence**, not a button. Nothing says "tap me".
+- The label also describes **position** ("hadith X of 7277"), which is not the same thing as **history**. Putting them together blurs both.
+- The tap target is the whole row, which readers treat as a read-only progress bar.
 
-### 1.2 The strongest deterministic anchor: the linked chain
-You already have 38,050 `hadith_narrators` rows over 7,154 hadiths. The correct boundary is almost always:
+### Recommendation
+- **Make it a pill, in the progress row.** The app already has a proven pattern a few lines above: the gold-outlined `حديث آخر ↻` pill (`borderRadius: 12`, gold border, `goldBg`). Reuse that exact style for `السجل` with a `time-outline` icon. Consistent pills teach the user "gold pill means button".
+- **Icon plus word, never icon alone.** A bare clock is ambiguous (alarm? reminder?). `🕘 السجل` or `time-outline` plus the text `السجل` is self-explanatory.
+- **Remove `• السجل` from the label** and leave `التقدم العام: حديث X من 7277` plus the percentage. One element, one job.
+- **Placement in RTL:** the label sits on the right, the percentage on the left. Put the pill on the **left (end) side next to the percentage**, or between them if space allows, with a hit area of at least 44 by 28 points. Keep it on the same row so the card and the bottom action bar stay untouched.
+- **Do not use the bottom action bar.** It is already crowded and it is for actions on the hadith in front of the reader. The log is about the reader's journey.
+- **Second entry points, cheap and useful:** a `السجل` row in الدفتر (where "my study material" already lives) and the Settings entry you already have. Three doors to one room is fine; the pill is the primary one.
+- **One-time hint, not a tutorial.** After the reader has opened about 5 hadiths (or on the second launch), show a small tooltip above the pill: `رجعتَ من راوٍ أو باب؟ سجلّك محفوظ هنا`. Dismiss on tap, store a flag, never show it again. This answers "no way anyone would notice" without permanent clutter.
+- **Optional polish:** a tiny dot on the pill the first time the log has more than one entry, cleared on open.
 
-> end of the **last linked narrator's name in the chain** (path-aware for taḥwīl), plus the connector words that belong to him (`قَالَ`, `قَالَتْ`, `أَنَّ`, `أَنَّهُ`, `يَقُولُ`, `سَمِعْتُ` and the like, and `عَنِ النَّبِيِّ ﷺ` when it closes the chain).
-
-The matn begins at the first word after that. This beats "first `قَالَ` after the isnād" because it cannot be fooled by a `قَالَ` inside a story. Cautions:
-
-- Anchor on the **last path's** final narrator, not any mention. Use `path_index`/`position`, as the 1.0.3 taḥwīl fix does.
-- Names recur inside matn (`قَالَ أَبُو هُرَيْرَةَ` mid-story, `قَالَ أَبُو عَبْدِ اللَّهِ` as Bukhārī's own gloss). Never re-open the sanad because a name appears later.
-- The 123 hadiths without chain rows and the 224 `unsplit` need a different path (human or text-only rules).
-- Duplicate narrator ids (see the earlier zero-hadith audit) can hide the real last narrator. Resolve by text span, not by id.
-
-### 1.3 Calibrate on a gold set before touching anything
-You have about 78 hand-fixed records (`fixed` 26, `fixed_p2` 39, `fixed_manual` 11, `manual` 2) plus `#512`. Run the proposed rule over those **without writing**; it must reproduce the human boundary on almost all of them. Add a few classic hard cases (long taḥwīl chains, muʿallaq, `#4981`) to the gold set. If the rule disagrees with a gold record, fix the rule, not the record.
-
-### 1.4 Triage order (cheapest and most certain first)
-1. **Heuristic C (294, sanad ends mid-clause on `كَانَ`/`أَنَّ`/`ثُمَّ`/`إِنَّ`).** These are objectively wrong, since a sanad cannot end there. Mostly mechanical; fix first.
-2. **Heuristic B, tightened.** `صلى الله عليه وسلم` inside a sanad is legitimate only near its end (`عَنِ النَّبِيِّ ﷺ`, `سَمِعْتُ النَّبِيَّ ﷺ`). Flag it only if it appears **earlier than about the last 40 characters** of the sanad. That cuts false positives sharply.
-3. **Heuristic A, but expect false positives.** Long sanads can be real: taḥwīl chains (317), merged paths, `وَاللَّفْظُ لِفُلَانٍ` notes, muʿallaq with sources. Treat length as a *priority sort*, not a verdict.
-4. De-duplicate the union of A, B, C (they overlap heavily), then sort by `len(sanad_ar)` descending. The worst offenders are also the most visible.
-
-### 1.5 Apply in tiers, never in one bulk write
-- **Tier 1, auto-propose, auto-apply only when all hold:** proposed boundary comes from the linked-chain anchor; it moves text from sanad to matn (never the reverse); the new sanad ends on a narrator name plus a legal connector; `sanad + matn` equals the original `arabic_full` modulo whitespace; matn is non-empty. Output as a **diff report** (old vs new boundary, 6 words either side) before any write.
-- **Tier 2, human review in batches of about 40 to 50**, sorted by severity, with the diff shown in Arabic. One person can do this in sittings; do not try 970 at once.
-- **Tier 3, leave and log:** anything where the chain anchor and the text disagree. Do not guess.
-- **Invariants after every batch:** no text loss, FTS rebuilt, `narrators` links untouched, sanad display for taḥwīl still correct, spot-check 20 random changed hadiths in the running app.
-
-### 1.6 Release shape
-A DB change forces a new EAS build anyway. Do not rush it into 1.0.3. Ship 1.0.3 as planned and put the staged split fix in **1.0.4**, with a changelog line like "تحسين الفصل بين الإسناد والمتن في ٣٠٠ حديث" (use the real number).
+### What I would not do
+- A header icon alone: invisible for the same reason.
+- Putting it only inside `الرواة`: the problem is losing the trail across hadith, narrator and chapter, so the entry must be reachable from the reading screen.
 
 ---
 
-## 2. Split Tool UX & scholarly safeguards
+## 2. `SplitReviewModal` onboarding and layout
 
-### 2.1 Candid scope critique
-The tool solves a data problem with a per-user feature. The real fix is the batch above. Once it lands, the remaining long tail is probably small, and each wrong split is a *shared* error that should be fixed for everyone, not hidden on one phone. A local override also creates support risk: a tester reports "hadith #5 looks wrong" and you cannot tell if it is the shipped text or their override.
+### What the code does today
+- Tokens come from `arabicFull.split(/\s+/)`. For a long hadith (`#4983` is around 6,500 characters) that is **hundreds of pills** the user must scroll through to find the right word, and the default start is a guess from the shipped sanad length.
+- The preview (`السند بعد الاقتراح`, `المتن بعد الاقتراح`) is below the pills, so a user taps a pill far up and the result appears far down, off screen. The cause and effect are separated.
+- The instruction is one grey subtitle line.
 
-**Recommendation:** v1 = a **report button only**. The user taps the first word of the matn, sees the highlighted boundary, and sends it via the existing `mailto:` flow. No local override, no log book, no revert. If you later want local overrides, add them after you see how many reports arrive.
+### 2.1 Reorder the screen (top to bottom)
+1. **Title and one-line promise:** `اقتراح موضع الفصل · حديث #٦`, subtitle `لا يتغير لفظ الحديث، إنما موضع الفاصل`.
+2. **Two-step strip** (see 2.2).
+3. **Live preview card, pinned at the top** (see 2.3). It must stay visible while the user taps.
+4. **Word picker, windowed** (see 2.4).
+5. **Sticky footer:** `حفظ على جهازي` (primary), `إرسال للمراجعة` (secondary), `إعادة الفصل الأصلي` (text link).
 
-### 2.2 If you build the override anyway, these are the guardrails
-- **Hide it.** Put it in the hadith overflow menu (the `⋯`), never as a visible button on the card. Everyday readers should never feel responsible for fixing al-Bukhārī.
-- **Frame it as the app's division, not the text.** The sanad/matn boundary is the app's own automatic segmentation; the words of the Ṣaḥīḥ are not touched. Say so in the entry sheet.
-- **Never allow free text.** Tapping selects a token index only. Show a confirmation with the proposed sanad ending and matn beginning highlighted before saving.
-- **Constraints:** matn must be non-empty; the sanad must keep at least one narrator name; reject a boundary inside a word.
-- **Mark overridden hadiths visibly** (a small "فصل معدّل على جهازك" tag) so the user and any screenshot are honest about what is shown.
-- **Store the override with a fingerprint** of the original split (token index plus a hash of `sanad_ar`). If an app update changes the DB split for that hadith, drop the stale override and tell the user, instead of applying an old index to new text.
-- **Share/copy:** copy the displayed split but append nothing implying it is the app's verified boundary; or copy the full text unsplit. Decide and test.
-- **Search and FTS** always use the DB, never the override. Narrator chips come from `hadith_narrators`, unaffected by the display boundary.
-- **mailto limits:** some clients truncate long URIs. Send only: hadith number, token index, 5 to 6 words either side of the boundary, app version. Not the full text. No device identifiers. Make the send an explicit consent tap.
+### 2.2 The 3-second teaching strip
+Two numbered steps with a tiny static example, no video:
 
-### 2.3 Arabic labels (avoid "تعديل الحديث", which sounds like editing the hadith)
-| Where | Label |
-|---|---|
-| Menu entry | `اقتراح تصحيح الفصل` |
-| Section name (if grouped) | `أدوات المراجعة` |
-| Sheet explanation | `هذا الفصل بين الإسناد والمتن آلي. يمكنك اقتراح موضع بداية المتن، ولا يتغير نصّ الحديث.` |
-| Instruction | `اضغط على أول كلمة من المتن` |
-| Confirm | `اقتراح هذا الموضع` |
-| Send | `إرسال للمراجعة` |
-| If local override is built | `حفظ على جهازي` / `إعادة الفصل الأصلي` / `سجلّ التعديلات` |
+> **١ ابحث عن أول كلمة في المتن** (أول كلام الراوي بعد السند)
+> **٢ اضغط عليها، فينتقل الفاصل │ إليها**
 
-Use "اقتراح" (suggest) and "مراجعة" (review) throughout. Avoid "تصحيح البخاري" and "تعديل".
+Under it, a one-line mini-example that shows the divider doing its job:
 
----
+> `حَدَّثَنَا … عَنْ أَبِي هُرَيْرَةَ │ قَالَ النَّبِيُّ ﷺ …`
+> السند ← │ → المتن
 
-## 3. Reader Log UX
+Show the strip expanded on the first visit (flag stored), collapsed to a single `كيف أستخدم هذه الشاشة؟` line afterward. Avoid "تعديل" and "تصحيح البخاري"; use `الفاصل`, `موضع الفصل`, `بداية المتن`.
 
-**Placement:** a tab inside الدفتر (`ScholarNotebookModal`), named `السجل`. The notebook already means "my study material", so a trail fits there. A separate drawer adds a second entry point to maintain and teach.
+### 2.3 Before and after: stacked and compact, not side by side
+Side by side is wrong on a phone in RTL: two narrow columns of long Arabic lines will wrap badly. Use **two stacked rows**, and show **only the edge words**, not the full sanad and matn:
 
-**Two separate things, two cheap stores:**
-- **Trail** (what you opened, in order, with time): a **capped ring buffer** of about 300 to 500 entries in one AsyncStorage key. Entry = `{type: hadith|narrator|chapter, id, ts}`. Write debounced, not on every render.
-- **Progress** (what you have read): a compact **set of hadith ids**, stored as ranges or a bitset (7,277 bits is about 1 KB). This does not grow with usage, so progress is never lost when the trail rolls over.
+- **قبل (الفصل الحالي):** `…آخر ٦ كلمات من السند │ أول ٦ كلمات من المتن…` in a muted style.
+- **بعد (اقتراحك):** the same two edges for the new boundary, in full contrast, with the sanad tinted blue and the matn tinted green (you already have `sanadBg` and `matnBg`).
+- A small change badge between them: `انتقل الفاصل ٣ كلمات إلى الأمام` or `…إلى الخلف`, or `لم تغيّر الموضع` (and disable Save while unchanged).
 
-**Rules that keep it honest:**
-- **Count a hadith as "read" after a dwell** (for example 3 seconds visible) or on scroll to its end, not when it merely flashes past in a list. Otherwise progress is meaningless.
-- Opening the same item twice in a row **updates the timestamp**, it does not add a row.
-- Let the reader **mark read / unmark manually**; many read in print too.
-- Distinguish **visited** (opened) from **read** in the UI.
+The edge-only view is already half built: `tailWords(…, 6)` and `headWords(…, 6)` exist for the log entries. Reuse them for the live preview so the full-length text is not re-rendered on every tap.
 
-**Display:** grouped by day (`اليوم` / `أمس` / date), each row `حديث #6 · ١٠:١٥ ص` or `راوٍ: شعبة بن الحجاج · ١٠:١٦ ص`, tap to jump. Use Arabic-Indic numerals and `ص`/`م` consistently with the rest of the app, and wrap strings with the existing `rtlText` helper. Optional later: show the Hijri date next to the Gregorian one, which suits this audience.
+### 2.4 Divider treatment: do both
+Use a **visible gold divider and highlight the two neighbouring words**:
+- A gold `│` token rendered **between** the last sanad pill and the first matn pill.
+- The first matn pill gets a gold outline and a small label above it, `بداية المتن`.
+- The last sanad pill gets a faint blue tint and `آخر السند`.
+- Everything before the boundary is blue-tinted, everything after is green-tinted, so the whole line reads as two zones with one seam.
 
-**Progress UI:** one line plus a bar, e.g. `قرأتَ ٣٤٠ من ٧٢٧٧ حديثًا`, with optional per-كتاب progress. Keep it modest; this is a study aid, not a gamified streak.
+### 2.5 Make the picker usable on long hadiths (the biggest fix)
+- **Show a window**, about 12 words either side of the boundary, not the whole text. Add `‹ كلمات أقدم` / `كلمات أحدث ›` to slide the window.
+- **Nudge buttons** under the preview: `◀ كلمة` and `كلمة ▶` to move the divider one word. Tapping a pill still works, nudging is for fine adjustment and for people whose finger misses a small pill.
+- **Candidate chips (optional, high value):** quick jumps to likely boundaries, i.e. the word after each `قَالَ` / `قَالَتْ` / `أَنَّ` near the current boundary. A reader who does not know where a matn starts can still find a sensible point in one tap.
+- **Auto-scroll** to the current boundary on open so the first thing visible is the seam.
 
-**Privacy and controls:** local only, and say so in one line. `مسح السجل` with a confirmation. Clearing the trail should not silently wipe progress; offer them as separate actions.
-
-**Edge cases:** an id that no longer exists after a DB update (skip gracefully); a very long session (the cap handles it); AsyncStorage failure (fail silently, never block reading); jumping back must work for narrators with 0 linked hadiths (the new honest empty state).
-
----
-
-## 4. Classical nuance: where the sanad ends and the matn begins
-
-**Principle.** The matn is what the chain ends in: everything the last narrator reports. The sanad is the chain of names and the transmission formulas that connect them, up to and including the connector that attaches to the final narrator.
-
-Consequences:
-
-- **Companion framing is matn.** In `#512` (the account of ʿUmar ibn ʿAbd al-ʿAzīz and Jibrīl) and `#4981` (Umm Zarʿ, narrated by ʿĀʾisha), the story is part of what the narrator reports. The sanad ends at the last link (`عَنِ ابْنِ شِهَابٍ،` in `#512`; `عَنْ عَائِشَةَ رضي الله عنها قَالَتْ` in `#4981`), and the whole story is matn even where the Prophet ﷺ is not yet speaking. The brief's `#512` fix is correct under this rule.
-- **Do not split the matn at the first marfūʿ line.** Cutting at the Prophet's ﷺ first words would strand the companion's framing in the sanad, which is the bug being fixed. If readers want to see where the Prophet's ﷺ words begin, that is a *display marker inside the matn* (a future nicety), not a second boundary.
-- **`عَنِ النَّبِيِّ ﷺ` and `سَمِعْتُ النَّبِيَّ ﷺ`** that close the chain belong to the sanad. Treat `ﷺ` as a matn-start signal only when it appears far from the end of the sanad (see 1.4).
-- **Taḥwīl (`ح`)**: both paths belong to the sanad up to where they converge; the matn begins after the shared final narrator.
-- **Muʿallaq (219)**: the suspended chain (`وَقَالَ اللَّيْثُ`, `وَقَالَ ابْنُ عَبَّاسٍ`) is the sanad; the report that follows is matn.
-- **Transmission remarks inside the chain** (`وَاللَّفْظُ لِفُلَانٍ`, `زَادَ فُلَانٌ`) stay in the sanad.
-- **Bukhārī's own comments and mutābaʿāt after the report** (`قَالَ أَبُو عَبْدِ اللَّهِ`, `تَابَعَهُ فُلَانٌ`) stay in the matn tail. They should never trigger a second sanad. A later `ملاحظة` tag could mark them, but that is out of scope here.
-- **Mawqūf and maqṭūʿ reports** (a Companion's or Tābiʿī's own statement) follow the same rule: the sanad ends at the last narrator, the saying is matn. Do not use "is it the Prophet's ﷺ speech?" as the test; use "is it the last narrator's report?".
-
-If a scholar disagrees on a specific hadith, that is a case for Tier 2 review, not a reason to change the rule.
+### 2.6 Smaller issues I noticed in the file
+- The validation message says `يجب أن يبقى اسم راوٍ واحد على الأقل في السند`, but the check is `selectedIdx < 2` (two words). The message and the rule disagree. Say what the rule is (`يجب أن يبقى في السند كلمتان على الأقل`) or check for a narrator name.
+- After `حفظ على جهازي` the user only gets an alert. Close the modal (or jump to the changed hadith) so they see the result of their action, with a small `فصل معدّل على جهازك` tag on the card.
+- The quote-balance check counts `"` characters only; Arabic text may also use `«»` or `“”`. Treat it as a hint, not a block, or extend the check.
+- The mailto body includes OS version and an exact timestamp. Harmless, but say so in one line near the button (`يُرسل رقم الحديث والموضع المقترح فقط`) so the consent is informed.
 
 ---
 
-## Suggested order of work
+## 3. Narrator Analytics (1.2): quick take
 
-1. Write the gold-set test and the linked-chain boundary proposer as a **read-only report** (no DB writes).
-2. Fix Heuristic C and tightened B first, in reviewed batches, for 1.0.4.
-3. Reader Log (trail plus read-set) as a الدفتر tab.
-4. Light "report this split" button.
-5. Local override and log book only if reports prove the need.
+**Worth doing, but sequence it.** It is a nice orientation page for students of knowledge, and it fits as a sub-screen opened from a small `إحصاءات` pill in the `الرواة` header (the same pill pattern as above).
+
+**Sequence matters:** the duplicate-narrator audit (the `#34` vs `#4221` Jābir problem) would **skew the buckets**, since a narrator split across two ids lands in a lower bucket than he belongs. Publishing charts before the dedupe either exposes the bug or bakes in wrong numbers. Do the dedupe first.
+
+**Be careful with the numbers.**
+- Counts here are hadiths *in this app's chains*, and Bukhārī repeats hadiths, so the number is "ورد في أسانيد البخاري (بالتكرار)", not "unique hadiths". Label it honestly.
+- Count-only buckets (`1`, `2-5`, `6-20`, `21-100`, `100+`) are fine for orientation, but scholars think in *ṭabaqāt* and in *al-mukthirūn* (most prolific narrators). Add a short **`المكثرون`** list (top 10 or 20) and a **ṭabaqa breakdown** (Companions, Tābiʿūn, Atbāʿ al-Tābiʿīn, Bukhārī's shaykhs). These will interest scholars more than a pie of count buckets.
+
+**Chart choice for mobile.**
+- **Horizontal bar chart** over a donut for the five buckets: labels are readable in RTL, bars are easy to tap (tap a bar to filter the list), and the numbers print on the bar. A donut can be the small hero at the top if you want it.
+- Use one SQL query with `CASE` buckets, cached in memory; no heavy chart library. Plain `View` bars, or `react-native-svg` if it is already a dependency, are enough and cannot slow the app.
+
+**Export, realistic version.**
+- A single printable **diagram of all 1,550 names** is not legible on a phone and is a poor print too. Do not promise it.
+- Offer a **PDF report** generated from HTML (`expo-print`, shared with `expo-sharing`): the chart, the buckets, the `المكثرون` list, and a table of narrators grouped by ṭabaqa. That prints well and is easy to share.
+- A **PNG of the chart** (view capture) is a cheap second option for sharing on social media.
+- A genuine ṭabaqa "map" is better as a **poster-style SVG with bands and counts** (not 1,550 names), generated offline and shipped as an asset or exported from the app, if you want the Figma look.
+
+---
+
+## Suggested scope for 1.1
+
+1. `السجل` pill, label cleanup, one-time hint. Small and safe.
+2. Split Review: live preview on top, windowed picker, nudge buttons, 2-step strip, unchanged-state handling, message fix. This is the larger piece; build it behind the same hidden entry point.
+3. Leave Analytics for 1.2, after the duplicate-narrator audit.

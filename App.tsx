@@ -7,6 +7,9 @@ import MilestonesModal from './MilestonesModal';
 import AppGuideModal from './AppGuideModal'; // wrapupGuide_v1 // all6Updates_v1
 import TimelineExportModal, { TimelineExportData } from './TimelineExportModal';
 import ScholarNotebookModal, { BookmarkEntry, normalizeBookmarks } from './ScholarNotebookModal';
+import ReaderLogModal, { ReaderLogEntry } from './ReaderLogModal';
+import SplitReviewModal, { SplitLogEntry, SplitOverride, fingerprintSanad } from './SplitReviewModal';
+import NarratorAnalyticsModal, { NarratorAnalyticsRow, NarratorBucketKey } from './NarratorAnalyticsModal';
 import {
   ActivityIndicator,
   Dimensions,
@@ -494,6 +497,97 @@ function MainApp() {
   const [bookmarks, setBookmarks] = useState<BookmarkEntry[]>([]);
   const [notebookEditTarget, setNotebookEditTarget] = useState<number | null>(null);
   const [showBookmarksModal, setShowBookmarksModal] = useState<boolean>(false);
+  const [showReaderLog, setShowReaderLog] = useState<boolean>(false);
+  const [showSplitReview, setShowSplitReview] = useState<boolean>(false);
+  const [showNarratorAnalytics, setShowNarratorAnalytics] = useState<boolean>(false);
+  const [narratorAnalyticsRows, setNarratorAnalyticsRows] = useState<NarratorAnalyticsRow[]>([]);
+  const [countBucket, setCountBucket] = useState<NarratorBucketKey>('all');
+  const [readerLog, setReaderLog] = useState<ReaderLogEntry[]>([]);
+  const [splitOverrides, setSplitOverrides] = useState<Record<number, SplitOverride>>({});
+  const [splitLog, setSplitLog] = useState<SplitLogEntry[]>([]);
+  const READER_LOG_KEY = '@bukhari_reader_log_v1';
+  const SPLIT_OVERRIDES_KEY = '@bukhari_split_overrides_v1';
+  const SPLIT_LOG_KEY = '@bukhari_split_log_v1';
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const mod = await import('@react-native-async-storage/async-storage');
+        const [rawLog, rawOv, rawSplitLog] = await Promise.all([
+          mod.default.getItem(READER_LOG_KEY),
+          mod.default.getItem(SPLIT_OVERRIDES_KEY),
+          mod.default.getItem(SPLIT_LOG_KEY),
+        ]);
+        if (rawLog) {
+          const parsed = JSON.parse(rawLog);
+          if (Array.isArray(parsed)) setReaderLog(parsed);
+        }
+        if (rawOv) {
+          const parsed = JSON.parse(rawOv);
+          if (parsed && typeof parsed === 'object') setSplitOverrides(parsed);
+        }
+        if (rawSplitLog) {
+          const parsed = JSON.parse(rawSplitLog);
+          if (Array.isArray(parsed)) setSplitLog(parsed);
+        }
+      } catch {}
+    })();
+  }, []);
+
+  const recordReaderLog = (entry: Omit<ReaderLogEntry, 'ts'>) => {
+    setReaderLog((prev) => {
+      const now = Date.now();
+      let next: ReaderLogEntry[];
+      if (prev.length > 0 && prev[0].type === entry.type && prev[0].id === entry.id) {
+        next = [{ ...prev[0], label: entry.label || prev[0].label, ts: now }, ...prev.slice(1)];
+      } else {
+        next = [{ ...entry, ts: now }, ...prev].slice(0, 200);
+      }
+      import('@react-native-async-storage/async-storage')
+        .then((mod) => mod.default.setItem(READER_LOG_KEY, JSON.stringify(next)))
+        .catch(() => {});
+      return next;
+    });
+  };
+
+  const clearReaderLog = async () => {
+    setReaderLog([]);
+    try {
+      const mod = await import('@react-native-async-storage/async-storage');
+      await mod.default.removeItem(READER_LOG_KEY);
+    } catch {}
+  };
+
+  const saveSplitOverride = async (override: SplitOverride, logEntry: SplitLogEntry) => {
+    const nextOv = { ...splitOverrides, [override.hadithId]: override };
+    const nextLog = [logEntry, ...splitLog].slice(0, 200);
+    setSplitOverrides(nextOv);
+    setSplitLog(nextLog);
+    try {
+      const mod = await import('@react-native-async-storage/async-storage');
+      await Promise.all([
+        mod.default.setItem(SPLIT_OVERRIDES_KEY, JSON.stringify(nextOv)),
+        mod.default.setItem(SPLIT_LOG_KEY, JSON.stringify(nextLog)),
+      ]);
+    } catch {}
+  };
+
+  const revertSplitOverride = async (targetHadithId: number) => {
+    const nextOv = { ...splitOverrides };
+    delete nextOv[targetHadithId];
+    const nextLog = splitLog.map((e) =>
+      e.hadithId === targetHadithId ? { ...e, reverted: true } : e
+    );
+    setSplitOverrides(nextOv);
+    setSplitLog(nextLog);
+    try {
+      const mod = await import('@react-native-async-storage/async-storage');
+      await Promise.all([
+        mod.default.setItem(SPLIT_OVERRIDES_KEY, JSON.stringify(nextOv)),
+        mod.default.setItem(SPLIT_LOG_KEY, JSON.stringify(nextLog)),
+      ]);
+    } catch {}
+  };
   const [showShareModal, setShowShareModal] = useState<boolean>(false);
   const [timelineExport, setTimelineExport] = useState<TimelineExportData | null>(null);
   const [showQuickSearchModal, setShowQuickSearchModal] = useState<boolean>(false);
@@ -1242,6 +1336,9 @@ function MainApp() {
       if (showQuickSearchModal) { Keyboard.dismiss(); setShowQuickSearchModal(false); return true; }
       if (showSettings) { setShowSettings(false); return true; }
       if (showBookmarksModal) { setShowBookmarksModal(false); setNotebookEditTarget(null); return true; }
+      if (showReaderLog) { setShowReaderLog(false); return true; }
+      if (showSplitReview) { setShowSplitReview(false); return true; }
+      if (showNarratorAnalytics) { setShowNarratorAnalytics(false); return true; }
       if (showShareModal) { setShowShareModal(false); return true; }
       if (timelineExport) { setTimelineExport(null); return true; }
       if (showMilestones) { setShowMilestones(false); return true; }
@@ -1289,6 +1386,9 @@ function MainApp() {
     showQuickSearchModal,
     showSettings,
     showBookmarksModal,
+    showReaderLog,
+    showSplitReview,
+    showNarratorAnalytics,
     showShareModal,
     timelineExport,
     showMilestones,
@@ -1407,7 +1507,7 @@ function MainApp() {
     if (tab === 'narrators' && narratorView === 'all' && !selectedNarrator && !showBadgeGuide) {
       loadNarrators();
     }
-  }, [tab, narratorView, badgeFilter, genGroupFilter, search, selectedNarrator, showBadgeGuide]);
+  }, [tab, narratorView, badgeFilter, genGroupFilter, countBucket, search, selectedNarrator, showBadgeGuide]);
 
   useEffect(() => {
     if (showBadgeGuide && !selectedNarrator) {
@@ -1466,6 +1566,11 @@ function MainApp() {
     );
     if (row) {
       setHadith(row);
+      recordReaderLog({
+        type: 'hadith',
+        id: row.id_in_book,
+        label: row.chapter_ar || '',
+      });
       const chain = await db.getAllAsync<ChainNode>(
         `SELECT hn.id, hn.position, hn.raw_name_ar, hn.narrator_id, hn.path_index,
                 n.name_ar, n.grade, n.badge, n.birth_year_ah, n.death_year_ah
@@ -1507,9 +1612,16 @@ function MainApp() {
       query += ' AND (n.name_ar LIKE ? OR n.name_en LIKE ?)';
       params.push(`%${search.trim()}%`, `%${search.trim()}%`);
     }
-    query += search.trim()
-      ? ' GROUP BY n.id ORDER BY hadith_count DESC'
-      : ' GROUP BY n.id HAVING hadith_count > 0 ORDER BY hadith_count DESC';
+    const havingClauses: string[] = [];
+    if (!search.trim()) havingClauses.push('hadith_count > 0');
+    if (countBucket === 'b1') havingClauses.push('hadith_count = 1');
+    else if (countBucket === 'b2_5') havingClauses.push('hadith_count BETWEEN 2 AND 5');
+    else if (countBucket === 'b6_20') havingClauses.push('hadith_count BETWEEN 6 AND 20');
+    else if (countBucket === 'b21_100') havingClauses.push('hadith_count BETWEEN 21 AND 100');
+    else if (countBucket === 'b100p') havingClauses.push('hadith_count > 100');
+    query += havingClauses.length > 0
+      ? ` GROUP BY n.id HAVING ${havingClauses.join(' AND ')} ORDER BY hadith_count DESC`
+      : ' GROUP BY n.id ORDER BY hadith_count DESC';
     const rows = await db.getAllAsync<Narrator>(query, params);
     setNarrators(rows);
   }
@@ -1535,6 +1647,11 @@ function MainApp() {
       [narratorId]
     );
     if (!bio) return;
+    recordReaderLog({
+      type: 'narrator',
+      id: bio.id,
+      label: bio.name_ar || bio.name_en || '',
+    });
 
     const note = await db.getFirstAsync<ScholarlyNote>(
       'SELECT note_ar, context_ar FROM scholarly_notes WHERE narrator_id = ? LIMIT 1',
@@ -2099,21 +2216,42 @@ function MainApp() {
                   <Text style={styles.overallProgressLabel}>
                     {rtlText(`🎲 حديث اليوم العشوائي • #${hadithId} (${randomSeenIds.length}/${maxHadithId})`)}
                   </Text>
-                  <TouchableOpacity
-                    onPress={openRandomHadith}
-                    style={{
-                      backgroundColor: isDark ? '#292418' : '#EFE5CC',
-                      borderWidth: 1,
-                      borderColor: isDark ? '#C9A227' : '#9A7214',
-                      paddingHorizontal: 10,
-                      paddingVertical: 3,
-                      borderRadius: 12,
-                    }}
-                  >
-                    <Text style={{ color: isDark ? '#F4E4BC' : '#6E4E0A', fontSize: 11.5, fontWeight: '800' }}>
-                      {isAr ? 'حديث آخر ↻' : 'Another ↻'}
-                    </Text>
-                  </TouchableOpacity>
+                  <View style={{ flexDirection: isAr ? 'row-reverse' : 'row', alignItems: 'center', gap: 6 }}>
+                    <TouchableOpacity
+                      onPress={openRandomHadith}
+                      style={{
+                        backgroundColor: isDark ? '#292418' : '#EFE5CC',
+                        borderWidth: 1,
+                        borderColor: isDark ? '#C9A227' : '#9A7214',
+                        paddingHorizontal: 10,
+                        paddingVertical: 3,
+                        borderRadius: 12,
+                      }}
+                    >
+                      <Text style={{ color: isDark ? '#F4E4BC' : '#6E4E0A', fontSize: 11.5, fontWeight: '800' }}>
+                        {isAr ? 'حديث آخر ↻' : 'Another ↻'}
+                      </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={() => setShowReaderLog(true)}
+                      style={{
+                        flexDirection: isAr ? 'row-reverse' : 'row',
+                        alignItems: 'center',
+                        gap: 4,
+                        backgroundColor: isDark ? '#292418' : '#EFE5CC',
+                        borderWidth: 1,
+                        borderColor: isDark ? '#C9A227' : '#9A7214',
+                        paddingHorizontal: 9,
+                        paddingVertical: 3,
+                        borderRadius: 12,
+                      }}
+                    >
+                      <Ionicons name="time-outline" size={13} color={isDark ? '#F4E4BC' : '#6E4E0A'} />
+                      <Text style={{ color: isDark ? '#F4E4BC' : '#6E4E0A', fontSize: 11.5, fontWeight: '800' }}>
+                        {isAr ? 'السجل' : 'Log'}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
                 </View>
                 <View style={styles.overallProgressTrack}>
                   <View
@@ -2130,9 +2268,30 @@ function MainApp() {
                   <Text style={styles.overallProgressLabel}>
                     {rtlText(`التقدم العام: حديث ${hadithId} من ${maxHadithId}`)}
                   </Text>
-                  <Text style={styles.overallProgressPct}>
-                    {((hadithId / Math.max(1, maxHadithId)) * 100).toFixed(1)}%
-                  </Text>
+                  <View style={{ flexDirection: isAr ? 'row-reverse' : 'row', alignItems: 'center', gap: 8 }}>
+                    <Text style={styles.overallProgressPct}>
+                      {((hadithId / Math.max(1, maxHadithId)) * 100).toFixed(1)}%
+                    </Text>
+                    <TouchableOpacity
+                      onPress={() => setShowReaderLog(true)}
+                      style={{
+                        flexDirection: isAr ? 'row-reverse' : 'row',
+                        alignItems: 'center',
+                        gap: 4,
+                        backgroundColor: isDark ? '#292418' : '#EFE5CC',
+                        borderWidth: 1,
+                        borderColor: isDark ? '#C9A227' : '#9A7214',
+                        paddingHorizontal: 9,
+                        paddingVertical: 3,
+                        borderRadius: 12,
+                      }}
+                    >
+                      <Ionicons name="time-outline" size={13} color={isDark ? '#F4E4BC' : '#6E4E0A'} />
+                      <Text style={{ color: isDark ? '#F4E4BC' : '#6E4E0A', fontSize: 11.5, fontWeight: '800' }}>
+                        {isAr ? 'السجل' : 'Log'}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
                 </View>
                 <View style={styles.overallProgressTrack}>
                   <View
@@ -2161,31 +2320,59 @@ function MainApp() {
 
               {/* sanadAboveMatn_v1 */}
               {isAr ? (
-                <>
-                  {!!hadith.sanad_ar && (
-                    <View style={{ marginBottom: 14 }}>
-                      <TouchableOpacity
-                        style={[styles.sanadToggle, { marginTop: 0, marginBottom: showSanad ? 6 : 0 }]}
-                        onPress={() => setShowSanad(!showSanad)}
-                      >
-                        <Text style={styles.sanadToggleText}>
-                          {showSanad ? 'السند (سلسلة الرواة) • إخفاء ▲' : 'عرض السند (سلسلة الرواة) ▼'}
-                        </Text>
-                      </TouchableOpacity>
-                      {showSanad && (
-                        <>
-                          <Text style={[styles.sanadBox, styles.rtl, { marginTop: 0, marginBottom: 10 }]}>
-                            {rtlText(hadith.sanad_ar)}
+                (() => {
+                  const candidateOv = splitOverrides[hadith.id_in_book];
+                  const activeOv =
+                    candidateOv && candidateOv.origFingerprint === fingerprintSanad(hadith.sanad_ar || '')
+                      ? candidateOv
+                      : undefined;
+                  const shownSanad = activeOv ? activeOv.sanad : hadith.sanad_ar;
+                  const shownMatn = activeOv ? activeOv.matn : (hadith.matn_ar || hadith.arabic_full);
+                  return (
+                    <>
+                      {!!activeOv && (
+                        <View
+                          style={{
+                            backgroundColor: isDark ? '#292418' : '#F3EAD4',
+                            borderColor: isDark ? '#C9A227' : '#9A7214',
+                            borderWidth: 1,
+                            borderRadius: 8,
+                            paddingHorizontal: 10,
+                            paddingVertical: 5,
+                            marginBottom: 10,
+                          }}
+                        >
+                          <Text style={[styles.rtl, { color: isDark ? '#F4E4BC' : '#6E4E0A', fontSize: 11.5, fontWeight: '700' }]}>
+                            {rtlText('عرض محلي لاقتراح الفصل — النص الأصلي محفوظ')}
                           </Text>
-                          <View style={{ height: 1, backgroundColor: 'rgba(201, 162, 39, 0.28)' }} />
-                        </>
+                        </View>
                       )}
-                    </View>
-                  )}
-                  <Text style={[styles.matnAr, styles.rtl, { fontSize: fontScaleMap[fontSizeKey], lineHeight: Math.round(fontScaleMap[fontSizeKey] * 1.7) }]}>
-                    {rtlText(hadith.matn_ar || hadith.arabic_full)}
-                  </Text>
-                </>
+                      {!!shownSanad && (
+                        <View style={{ marginBottom: 14 }}>
+                          <TouchableOpacity
+                            style={[styles.sanadToggle, { marginTop: 0, marginBottom: showSanad ? 6 : 0 }]}
+                            onPress={() => setShowSanad(!showSanad)}
+                          >
+                            <Text style={styles.sanadToggleText}>
+                              {showSanad ? 'السند (سلسلة الرواة) • إخفاء ▲' : 'عرض السند (سلسلة الرواة) ▼'}
+                            </Text>
+                          </TouchableOpacity>
+                          {showSanad && (
+                            <>
+                              <Text style={[styles.sanadBox, styles.rtl, { marginTop: 0, marginBottom: 10 }]}>
+                                {rtlText(shownSanad)}
+                              </Text>
+                              <View style={{ height: 1, backgroundColor: 'rgba(201, 162, 39, 0.28)' }} />
+                            </>
+                          )}
+                        </View>
+                      )}
+                      <Text style={[styles.matnAr, styles.rtl, { fontSize: fontScaleMap[fontSizeKey], lineHeight: Math.round(fontScaleMap[fontSizeKey] * 1.7) }]}>
+                        {rtlText(shownMatn)}
+                      </Text>
+                    </>
+                  );
+                })()
               ) : (
                 <>
                   {!!hadith.english_narrator && (
@@ -3299,7 +3486,7 @@ function MainApp() {
                       { key: 'comp', labelAr: 'الصحابة', labelEn: 'Companions', cnt: narrStats.comp },
                       { key: 'tabiin', labelAr: 'التابعون', labelEn: 'Tabi’in', cnt: narrStats.tabiin },
                       { key: 'taba', labelAr: 'أتباع التابعين', labelEn: 'Taba’ Tabi’in', cnt: narrStats.taba },
-                      { key: 'third', labelAr: 'شيوخ البخاري (القرن ٣)', labelEn: '3rd Century Shaykhs', cnt: narrStats.third },
+                      { key: 'third', labelAr: 'شيوخ البخاري (القرن 3)', labelEn: '3rd Century Shaykhs', cnt: narrStats.third },
                       { key: 'ref', labelAr: 'مرجع موثّق', labelEn: 'Verified Ref', cnt: narrStats.refOnly },
                     ] as const).map((g) => {
                       const active = genGroupFilter === g.key;
@@ -3331,6 +3518,54 @@ function MainApp() {
                   </View>
                 </View>
               )}
+              <View style={{ flexDirection: isAr ? 'row-reverse' : 'row', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                <TouchableOpacity
+                  onPress={async () => {
+                    const allRows = await db.getAllAsync<NarratorAnalyticsRow>(
+                      `SELECT n.id, n.name_ar, n.name_en, n.grade, COUNT(DISTINCT hn.hadith_id) AS hadith_count
+                       FROM narrators n
+                       JOIN hadith_narrators hn ON n.id = hn.narrator_id
+                       GROUP BY n.id
+                       HAVING hadith_count > 0
+                       ORDER BY hadith_count DESC`
+                    );
+                    setNarratorAnalyticsRows(allRows);
+                    setShowNarratorAnalytics(true);
+                  }}
+                  style={{
+                    flexDirection: isAr ? 'row-reverse' : 'row',
+                    alignItems: 'center',
+                    gap: 5,
+                    backgroundColor: isDark ? '#292418' : '#EFE5CC',
+                    borderWidth: 1,
+                    borderColor: isDark ? '#C9A227' : '#9A7214',
+                    paddingHorizontal: 11,
+                    paddingVertical: 7,
+                    borderRadius: 12,
+                  }}
+                >
+                  <Ionicons name="bar-chart-outline" size={14} color={isDark ? '#F4E4BC' : '#6E4E0A'} />
+                  <Text style={{ color: isDark ? '#F4E4BC' : '#6E4E0A', fontSize: 12, fontWeight: '800' }}>
+                    {isAr ? 'إحصائيات الرواة' : 'Analytics'}
+                  </Text>
+                </TouchableOpacity>
+                {countBucket !== 'all' && (
+                  <TouchableOpacity
+                    onPress={() => setCountBucket('all')}
+                    style={{
+                      paddingHorizontal: 10,
+                      paddingVertical: 7,
+                      borderRadius: 12,
+                      borderWidth: 1,
+                      borderColor: '#B45309',
+                    }}
+                  >
+                    <Text style={{ color: '#B45309', fontSize: 11.5, fontWeight: '700' }}>
+                      {isAr ? 'إزالة تصفية العدد ✕' : 'Clear count filter ✕'}
+                    </Text>
+                  </TouchableOpacity>
+                )}
+              </View>
               <TextInput
                     style={[styles.searchInput, isAr && styles.rtl]}
                     placeholder={isAr ? 'ابحث عن راوٍ...' : 'Search narrator...'}
@@ -3511,11 +3746,41 @@ function MainApp() {
                   style={[styles.settingsSecondaryBtn, { marginTop: 8 }]}
                   onPress={() => {
                     setShowSettings(false);
+                    setShowReaderLog(true);
+                  }}
+                >
+                  <Text style={styles.settingsSecondaryBtnText}>
+                    {isAr ? rtlText(`سجل القراءة (${readerLog.length})`) : `Reader Log (${readerLog.length})`}
+                  </Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.settingsSecondaryBtn, { marginTop: 8 }]}
+                  onPress={() => {
+                    setShowSettings(false);
                     setShowAppGuide(true);
                   }}
                 >
                   <Text style={styles.settingsSecondaryBtnText}>
                     {isAr ? rtlText('📖 دليل أزرار التطبيق (شرح مبسّط)') : '📖 App Guide (What Every Button Does)'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+
+              <View style={styles.settingsCard}>
+                <Text style={[styles.settingsSectionTitle, styles.rtl]}>
+                  {isAr ? rtlText('أدوات المراجعة') : 'Review Tools'}
+                </Text>
+                <TouchableOpacity
+                  style={styles.settingsSecondaryBtn}
+                  onPress={() => {
+                    setShowSettings(false);
+                    setShowSplitReview(true);
+                  }}
+                >
+                  <Text style={styles.settingsSecondaryBtnText}>
+                    {isAr
+                      ? rtlText(`اقتراح موضع الفصل — حديث #${hadithId}`)
+                      : `Suggest Split — Hadith #${hadithId}`}
                   </Text>
                 </TouchableOpacity>
               </View>
@@ -3907,6 +4172,71 @@ function MainApp() {
         streakDays={streakDays}
         bestStreak={bestStreak}
       />
+      <ReaderLogModal
+        visible={showReaderLog}
+        onClose={() => setShowReaderLog(false)}
+        entries={readerLog}
+        readCount={readIds.length}
+        maxHadithId={maxHadithId}
+        isAr={isAr}
+        isDark={isDark}
+        onSelectEntry={(entry) => {
+          setShowReaderLog(false);
+          if (entry.type === 'hadith') {
+            setHadithSource('sequential');
+            setSeqHadithId(entry.id);
+            setHadithId(entry.id);
+            setSelectedBook(null);
+            setSelectedNarrator(null);
+            setTab('today');
+          } else {
+            setTab('narrators');
+            setNarratorView('all');
+            setNarratorFromHadith(false);
+            openNarratorProfile(entry.id);
+          }
+        }}
+        onClearLog={clearReaderLog}
+      />
+
+      {!!hadith && (
+        <SplitReviewModal
+          visible={showSplitReview}
+          onClose={() => setShowSplitReview(false)}
+          hadithId={hadith.id_in_book}
+          arabicFull={hadith.arabic_full}
+          shippedSanad={hadith.sanad_ar || ''}
+          shippedMatn={hadith.matn_ar || hadith.arabic_full}
+          activeOverride={
+            splitOverrides[hadith.id_in_book] &&
+            splitOverrides[hadith.id_in_book].origFingerprint === fingerprintSanad(hadith.sanad_ar || '')
+              ? splitOverrides[hadith.id_in_book]
+              : undefined
+          }
+          logEntries={splitLog}
+          isAr={isAr}
+          isDark={isDark}
+          onSaveOverride={saveSplitOverride}
+          onRevertOverride={revertSplitOverride}
+        />
+      )}
+
+      <NarratorAnalyticsModal
+        visible={showNarratorAnalytics}
+        onClose={() => setShowNarratorAnalytics(false)}
+        rows={narratorAnalyticsRows}
+        activeBucket={countBucket}
+        onSelectBucket={(b) => setCountBucket(b)}
+        onOpenNarrator={(id) => {
+          setTab('narrators');
+          setNarratorView('all');
+          setNarratorFromHadith(false);
+          openNarratorProfile(id);
+        }}
+        isAr={isAr}
+        isDark={isDark}
+      />
+
       <AppGuideModal
         visible={showAppGuide}
         onClose={() => setShowAppGuide(false)}
